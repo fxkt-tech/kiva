@@ -20,6 +20,7 @@ public sealed class Gameplay : MonoBehaviour
         level.gameObject.SetActive(true);
         level.Build(ui.Hud, layout, ReturnToLobby, ui.SetPaused);
         level.Begin();
+        AudioManager.Instance.PlayGameplay();
     }
 
     public void TogglePause()

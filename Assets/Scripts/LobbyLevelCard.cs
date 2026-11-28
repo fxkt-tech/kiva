@@ -22,7 +22,7 @@ public sealed class LobbyLevelCard : MonoBehaviour
         GetComponent<CanvasGroup>().alpha = available ? 1f : .64f;
         preview.texture = cover;
         preview.enabled = cover;
-        if (available) button.onClick.AddListener(() => play(sceneIndex));
+        if (available) NightUi.BindClick(button, () => play(sceneIndex));
         else title.text = "待开放";
         return button;
     }

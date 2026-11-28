@@ -11,7 +11,7 @@ public sealed class SettingsPanel : MonoBehaviour
     const float PageWidth = 558, PageHeight = 568, Inset = 24, Width = PageWidth - 2 * Inset;
     const float RowHeight = 77, ViewTop = 133, ViewHeight = 350, FooterY = 501;
     const float DefaultSeconds = 10;
-    static readonly string[] Categories = { "界面", "操作", "画面" };
+    static readonly string[] Categories = { "界面", "操作", "画面", "音频" };
     static readonly Color Ink = new Color32(245, 243, 255, 255);
     static readonly Color Muted = new Color32(187, 195, 221, 255);
     static readonly Color Accent = new Color32(216, 206, 255, 255);
@@ -148,10 +148,11 @@ public sealed class SettingsPanel : MonoBehaviour
         if (!string.IsNullOrEmpty(stageTitle))
             Label(content, stageTitle, 258, 22, 276, 32, 18, Muted, Body, TextAnchor.MiddleRight);
         var tabs = new Selectable[Categories.Length];
+        float tabWidth = (Width - 8 * (tabs.Length - 1)) / tabs.Length;
         for (int i = 0; i < Categories.Length; i++)
         {
             string tab = Categories[i];
-            var button = ActionButton(content, tab, Inset + i * 173, 76, 164, 40, () => {
+            var button = ActionButton(content, tab, Inset + i * (tabWidth + 8), 76, tabWidth, 40, () => {
                 if (category == tab) return;
                 category = tab;
                 Draw();
@@ -240,7 +241,8 @@ public sealed class SettingsPanel : MonoBehaviour
         else if (item.kind == SettingItem.Kind.Options && item.names.Length == 2)
             ToggleRow(row, item);
         else StepRow(row, item, resolution);
-        Label(row, item.help, 0, height - 37, Width, 35, 15, Muted, Body);
+        if (!string.IsNullOrEmpty(item.help))
+            Label(row, item.help, 0, height - 37, Width, 35, 15, Muted, Body);
         Panel(row, "分隔线", 0, height-1, Width, 1, RuleTint);
         return height;
     }

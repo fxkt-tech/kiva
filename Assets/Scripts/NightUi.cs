@@ -30,7 +30,14 @@ public static class NightUi
     public static Button SelectableButton(Graphic target,Action click){
         target.raycastTarget=true;var b=target.gameObject.AddComponent<Button>();b.targetGraphic=target;
         var colors=b.colors;colors.highlightedColor=colors.selectedColor=new Color(1,.92f,.78f);colors.pressedColor=new Color(.82f,.70f,.66f);b.colors=colors;
-        if(click!=null)b.onClick.AddListener(()=>click());return b;
+        if(click!=null)BindClick(b,click);return b;
+    }
+    public static void BindClick(Button button, Action action)
+    {
+        button.onClick.AddListener(() => {
+            AudioManager.Instance.Click();
+            action();
+        });
     }
     public static void Clear(Transform parent){
         for(int i=parent.childCount-1;i>=0;i--){var obj=parent.GetChild(i).gameObject;obj.SetActive(false);UnityEngine.Object.Destroy(obj);}

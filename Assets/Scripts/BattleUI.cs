@@ -19,7 +19,7 @@ public sealed class BattleUI : SceneUI
         togglePause = toggle;
         leave = returnToLobby;
         stageTitle = title;
-        pauseButton.onClick.AddListener(() => togglePause());
+        NightUi.BindClick(pauseButton, togglePause);
     }
 
     public override void Back()

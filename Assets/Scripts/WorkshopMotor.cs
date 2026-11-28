@@ -23,13 +23,16 @@ public sealed class WorkshopMotor : MonoBehaviour
     [SerializeField] Transform glider;
     [SerializeField] GameObject gun;
     WorkshopPortals portals;
+    PlayerAudio movementAudio;
 
     public void Bind(WorkshopPortals pair)
     {
         portals = pair;
+        movementAudio = GetComponent<PlayerAudio>();
         Body = GetComponent<Rigidbody>();
         footRadius = GetComponent<CapsuleCollider>().radius;
         Eyes = GetComponentInChildren<Camera>(true);
+        AudioManager.Instance.FollowView(Eyes.transform);
         Eyes.GetUniversalAdditionalCameraData().requiresColorTexture = true;
     }
 
@@ -46,6 +49,7 @@ public sealed class WorkshopMotor : MonoBehaviour
         Yaw=heading;pitch=tilt;roll=0;
         exitTick=double.NegativeInfinity;
         Grounded=steerJump=false;
+        movementAudio.ResetMovement();
         StopInput();
         bird.Face(Yaw);
         Look();
@@ -76,6 +80,7 @@ public sealed class WorkshopMotor : MonoBehaviour
         Grounded=Physics.Raycast(Body.position,Vector3.down,out var ground,reach,~0,QueryTriggerInteraction.Ignore)
             && ground.normal.y>=minGroundNormalY && Vector3.Dot(velocity,ground.normal)<=.15f
             && ground.distance<=HalfHeight+groundMargin+footRadius*(1f/ground.normal.y-1f);
+        movementAudio.Sample(Body.position, velocity.y, ground, Grounded, movement.sqrMagnitude > .001f, Grounded && jump);
         var walk=Quaternion.Euler(0,Yaw,0)*new Vector3(movement.x,0,movement.y);
         var horizontal=new Vector3(velocity.x,0,velocity.z);
         if(Grounded){
@@ -99,6 +104,7 @@ public sealed class WorkshopMotor : MonoBehaviour
         Body.linearVelocity=velocity;
         CrossedThisStep=portals.Crossing(Body.position+Vector3.up*EyeOffset,velocity,out var point,out var turn,out var after,out float overshoot,true);
         if(!CrossedThisStep)return;
+        movementAudio.ResetMovement();
         EntryCenter=Body.position-velocity*overshoot;
         exitStart=point-Vector3.up*EyeOffset;
         ExitCenter=exitStart-after*overshoot;

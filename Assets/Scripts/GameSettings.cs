@@ -15,6 +15,8 @@ public sealed class GameSettings
     public bool customDisplay,windowed;
     public int width,height;
     public bool crosshair=true,hints=true;
+    public float masterVolume=85, musicVolume=65, uiVolume=75, sfxVolume=85;
+    public string lobbyTrack;
 
     static readonly Vector2Int DefaultResolutionLimit=new Vector2Int(2560,1440);
     internal static readonly (string name,Vector2Int size)[] ResolutionPresets={
@@ -66,6 +68,7 @@ public sealed class GameSettings
 
     public void Apply()
     {
+        if (AudioManager.Instance) AudioManager.Instance.ApplyVolumes(this);
         QualitySettings.vSyncCount=vSync?1:0;
         Application.targetFrameRate=frameCap>0?frameCap:-1;
     }
@@ -124,6 +127,10 @@ public sealed class GameSettings
     }
 
     public static readonly SettingItem[] Items={
+        SettingItem.Slider("音频","总音量",s=>s.masterVolume,(s,v)=>s.masterVolume=v,0,100,1,"0"),
+        SettingItem.Slider("音频","背景音乐",s=>s.musicVolume,(s,v)=>s.musicVolume=v,0,100,1,"0"),
+        SettingItem.Slider("音频","界面音效",s=>s.uiVolume,(s,v)=>s.uiVolume=v,0,100,1,"0"),
+        SettingItem.Slider("音频","动作音效",s=>s.sfxVolume,(s,v)=>s.sfxVolume=v,0,100,1,"0"),
         SettingItem.Slider("操作","鼠标灵敏度",s=>s.sensitivity,(s,v)=>s.sensitivity=v,.2f,3,.1f,"0.0")
             .Help("转动视角的快慢。1.0 是默认手感，数值越大转得越快。"),
         SettingItem.Toggle("操作","反转 Y 轴",s=>s.invertY,(s,v)=>s.invertY=v)

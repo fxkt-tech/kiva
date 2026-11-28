@@ -16,7 +16,7 @@ public sealed class LobbyLevelSelection : MonoBehaviour
     public void Bind(Action close, Action<int> play)
     {
         restPosition = panel.anchoredPosition;
-        back.onClick.AddListener(() => close());
+        NightUi.BindClick(back, close);
         var above = back;
         foreach (var card in GetComponentsInChildren<LobbyLevelCard>(true))
         {

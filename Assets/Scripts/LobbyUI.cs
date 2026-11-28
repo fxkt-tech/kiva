@@ -9,6 +9,7 @@ public sealed class LobbyUI : SceneUI
     [SerializeField] CanvasGroup home;
     [SerializeField] LobbyLevelSelection selectionPrefab;
     [SerializeField] Button gear;
+    [SerializeField] Dropdown music;
     [SerializeField] SettingsPanel settingsPrefab;
     LobbyLevelSelection selection;
     SettingsPanel settings;
@@ -18,8 +19,19 @@ public sealed class LobbyUI : SceneUI
     public void Bind(Action<int> onPlay)
     {
         play = onPlay;
-        mode.onClick.AddListener(OpenLevels);
-        gear.onClick.AddListener(OpenSettings);
+        NightUi.BindClick(mode, OpenLevels);
+        NightUi.BindClick(gear, OpenSettings);
+        var audio = AudioManager.Instance;
+        music.ClearOptions();
+        for (int i = 0; i < audio.TrackCount; i++)
+            music.options.Add(new Dropdown.OptionData(audio.Title(i)));
+        music.SetValueWithoutNotify(audio.SelectedTrack);
+        music.RefreshShownValue();
+        music.interactable = audio.TrackCount > 0;
+        music.onValueChanged.AddListener(index => {
+            audio.Click();
+            audio.SelectLobbyTrack(index);
+        });
         NightUi.Focus(mode);
     }
 
