@@ -5,13 +5,13 @@ using UnityEngine.UI;
 public sealed class WorkshopGlyph : MaskableGraphic
 {
     int shape;
-    bool reticle,invalid,blue,red,openWing;
+    bool reticle,invalid,blue,red;
     static readonly Color Azure=new Color(.34f,.85f,.95f),Vermilion=new Color(1,.46f,.32f);
 
-    public void Show(int icon,bool sight=false,bool blocked=false,bool first=false,bool second=false,bool flying=false)
+    public void Show(int icon,bool sight=false,bool blocked=false,bool first=false,bool second=false)
     {
-        if(shape==icon && reticle==sight && invalid==blocked && blue==first && red==second && openWing==flying)return;
-        shape=icon;reticle=sight;invalid=blocked;blue=first;red=second;openWing=flying;SetVerticesDirty();
+        if(shape==icon && reticle==sight && invalid==blocked && blue==first && red==second)return;
+        shape=icon;reticle=sight;invalid=blocked;blue=first;red=second;SetVerticesDirty();
     }
 
     protected override void OnPopulateMesh(VertexHelper vh)
@@ -48,10 +48,15 @@ public sealed class WorkshopGlyph : MaskableGraphic
                 Line(At(a+60,2),l,ink);Line(l,r,ink);Line(r,At(a-40,1.8f),ink);
             }
         }else{
-            float span=openWing?13:8;
-            for(int i=-1;i<=1;i+=2){
-                Stroke(0,-3,i*span,6);Stroke(i*span,6,i*(span-3),-3);
-                Stroke(i*(span-3),-3,i*3,-6);Stroke(i*3,-6,0,-3);
+            Stroke(-2,4,2,4);Stroke(-2,0,2,0);
+            for(int x=-6;x<=6;x+=12){
+                Stroke(x-3,-3,x-3,6);Stroke(x-3,6,x,9);Stroke(x,9,x+3,6);
+                Stroke(x+3,6,x+3,-3);Stroke(x+3,-3,x-3,-3);
+                if(shape>3){
+                    var tip=new Vector2(x,shape==5?-13:-8);
+                    var flame=shape==5?Vermilion:Azure;
+                    Line(new Vector2(x-2,-5),tip,flame);Line(tip,new Vector2(x+2,-5),flame);
+                }
             }
         }
         if(invalid)Line(new Vector2(-10,-10),new Vector2(10,10),ink,1.3f);

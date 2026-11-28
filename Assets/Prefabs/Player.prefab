@@ -2026,7 +2026,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WorkshopMotor
   bird: {fileID: 4760690459560308796}
-  glider: {fileID: 8985408983244177144}
+  jetpack: {fileID: 314175693048810248}
   gun: {fileID: 7790238124598754704}
 --- !u!54 &1477713939194055736
 Rigidbody:
@@ -3147,7 +3147,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 4562559838028745211, guid: 1fb7b367350ad9e439912eabb6c0ea88, type: 3}
       propertyPath: m_Name
-      value: "\u6298\u7EB8\u6ED1\u7FD4\u7FFC"
+      value: Jetpack
       objectReference: {fileID: 0}
     - target: {fileID: 8049825245986494378, guid: 1fb7b367350ad9e439912eabb6c0ea88, type: 3}
       propertyPath: m_LocalPosition.x
@@ -3199,6 +3199,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8049825245986494378, guid: 1fb7b367350ad9e439912eabb6c0ea88, type: 3}
   m_PrefabInstance: {fileID: 1370269339795614034}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &314175693048810248 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2154398452633163430, guid: 1fb7b367350ad9e439912eabb6c0ea88, type: 3}
+  m_PrefabInstance: {fileID: 1370269339795614034}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 48186a25dbe4437ab057821d9fa7286c, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::RocketPack
 --- !u!1001 &4900197371543734091
 PrefabInstance:
   m_ObjectHideFlags: 0

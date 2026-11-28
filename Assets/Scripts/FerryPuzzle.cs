@@ -116,7 +116,7 @@ public sealed class FerryPuzzle : MonoBehaviour
     {
         if(input.restart)checkpoint=false;
         if(input.restart || input.retry){Restart();return;}
-        motor.InputFrame(input,(gear & WorkshopGear.Glider)!=0);
+        motor.InputFrame(input);
         for(int i=0;i<3;i++)if((input.selectMask & (1<<i))!=0)Select(i);
         if(input.cycle!=0)Cycle(input.cycle);
         bool primary=input.primary,secondary=input.secondary;
@@ -134,7 +134,7 @@ public sealed class FerryPuzzle : MonoBehaviour
             else hud.Hint(aim.reason,1.3f);
         }
         preview.Show(motor.Eyes,selected,aim);
-        hud.Paint(selected,gear,aim.Valid,placement.Portals.Open(0),placement.Portals.Open(1),motor.Gliding);
+        hud.Paint(selected,gear,aim.Valid,placement.Portals.Open(0),placement.Portals.Open(1),motor.JetpackPowered,motor.JetpackHighThrust);
     }
 
     void FixedUpdate()

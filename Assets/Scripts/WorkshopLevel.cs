@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Serialization;
 
 [Flags]
-public enum WorkshopGear { None=0, Gun=1, Mushroom=2, Fan=4, Glider=8, All=15 }
+public enum WorkshopGear { None=0, Gun=1, Mushroom=2, Fan=4, Jetpack=8, All=15 }
 
 [Serializable]
 public struct BrickRegion

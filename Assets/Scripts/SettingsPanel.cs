@@ -322,7 +322,8 @@ public sealed class SettingsPanel : MonoBehaviour
         y+=52;
         if (!showKeys) return y;
         string[,] keys={
-            {"移动","WASD / 方向键"},{"转动视角","移动鼠标"},{"跳跃 / 滑翔","空格"},{"青门 / 放置装置","鼠标左键"},
+            {"移动","WASD / 方向键"},{"转动视角","移动鼠标"},{"地面跳跃","空格"},{"背包点火 / 熄火","E"},
+            {"定向推进","点按 / 按住 Shift"},{"垂直上冲","点按 / 按住空格"},{"青门 / 放置装置","鼠标左键"},
             {"朱门","鼠标右键"},{"切换道具","1 / 2 / 3 / 滚轮"},{"重试 / 重开","R / T"},{"暂停 / 继续","Esc"}
         };
         for(int i=0;i<keys.GetLength(0);i++)
@@ -331,7 +332,7 @@ public sealed class SettingsPanel : MonoBehaviour
             Label(rows,keys[i,0],x,line,108,26,15,Ink,Body);
             Label(rows,keys[i,1],x+102,line,146,26,15,Muted,Body,TextAnchor.MiddleRight);
         }
-        return y+112;
+        return y+((keys.GetLength(0)+1)/2)*27+4;
     }
 
     void NavRow(params Selectable[] items) => navigationRows.Add(items);

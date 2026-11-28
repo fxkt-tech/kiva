@@ -4,7 +4,7 @@ using UnityEngine.UI;
 public sealed class WorkshopHud : MonoBehaviour
 {
     [SerializeField] Text hint, toolName;
-    [SerializeField] WorkshopGlyph sight, wing;
+    [SerializeField] WorkshopGlyph sight, pack;
     [SerializeField] WorkshopGlyph[] slots;
     [SerializeField] Image[] marks;
     float hintUntil, labelUntil;
@@ -12,7 +12,7 @@ public sealed class WorkshopHud : MonoBehaviour
     public void Hint(string value,float seconds=3){hint.text=value;hintUntil=Time.unscaledTime+seconds;}
     public void Selected(WorkshopTool tool){toolName.text=WorkshopToolSpec.For(tool).name;labelUntil=Time.unscaledTime+1.2f;}
 
-    public void Paint(WorkshopTool tool,WorkshopGear gear,bool valid,bool first,bool second,bool gliding)
+    public void Paint(WorkshopTool tool,WorkshopGear gear,bool valid,bool first,bool second,bool powered,bool boosting)
     {
         int index=(int)tool;
         var options=GameSettings.Current;
@@ -24,7 +24,8 @@ public sealed class WorkshopHud : MonoBehaviour
             slots[i].color=new Color(1,1,1,i==index?1:owned?.7f:.32f);
             marks[i].enabled=owned && i==index;
         }
-        wing.enabled=(gear & WorkshopGear.Glider)!=0;wing.Show(3,flying:gliding);
+        pack.enabled=(gear & WorkshopGear.Jetpack)!=0;
+        pack.Show(boosting?5:powered?4:3);
         toolName.enabled=Time.unscaledTime<labelUntil;
         if(Time.unscaledTime>hintUntil || !options.hints)hint.text="";
     }

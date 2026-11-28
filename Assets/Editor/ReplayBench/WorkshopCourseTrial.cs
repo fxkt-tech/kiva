@@ -20,9 +20,9 @@ internal sealed class WorkshopCourseTrial
     Vector3 flightStart;
     internal bool ShellUnavailable=>shell!=null && shell.Unavailable;
     internal string ShellName=>shell?.Name;
-    bool atPortalEntry,passedJunction;
+    bool atPortalEntry,passedJunction,landingFlight;
     int index,ready,installed,fired,brake;
-    bool jumpRequested,jumped,bounced,glided,wind,ported,pushed,stoodOnBrick;
+    bool jumpRequested,jumped,bounced,flew,wind,ported,pushed,stoodOnBrick;
     Rigidbody brick;
     public bool Matched {get;private set;}=true;
     public bool Complete=>index==legs.Count;
@@ -38,13 +38,13 @@ internal sealed class WorkshopCourseTrial
         }
     }
     internal string Status=>Complete?"已走完各段":$"第 {index+1} 段 {WorkshopGenerationRequest.Names[(int)Leg.action]}，角色 {motor.Body.position:F1}，起步点 {Leg.approach:F1}，目标 {Leg.destination.center:F1}，"+
-        $"就位步 {ready}，装菇步 {installed}，推砖 {pushed}，弹射 {bounced}，滑翔 {glided}，风力 {wind}，穿门 {ported}"+(brick?$"，砖心 {brick.position:F1}":"");
+        $"就位步 {ready}，装菇步 {installed}，推砖 {pushed}，弹射 {bounced}，喷气飞行 {flew}，风力 {wind}，穿门 {ported}"+(brick?$"，砖心 {brick.position:F1}":"");
 
     internal WorkshopCourseTrial(FerryPuzzle puzzle,WorkshopLevel level,List<WorkshopCourse.Leg> legs,
         WorkshopGenerationReport.Measurement result,int omit,bool playerView=false,WorkshopShellBypass shell=null,int timingOffset=0,float aimError=0){
         this.shell=shell;
         this.timingOffset=timingOffset;this.aimError=aimError;
-        perturbJump=(timingOffset!=0 || aimError!=0) && !legs.Any(l=>l.glide);
+        perturbJump=(timingOffset!=0 || aimError!=0) && !legs.Any(l=>l.jetFlight);
         this.legs=legs;this.result=result;this.omit=omit;this.playerView=playerView;goal=level.exitFeet;
         motor=puzzle.GetComponentInChildren<WorkshopMotor>();
         bricks=puzzle.GetComponentsInChildren<WorkshopBrick>().Select(b=>b.GetComponent<Rigidbody>()).ToArray();
@@ -72,16 +72,16 @@ internal sealed class WorkshopCourseTrial
         if(Complete)return;
         var p=motor.Body.position;
         jumped|=jumpRequested && !motor.Grounded && motor.Body.linearVelocity.y>1;
-        glided|=motor.Gliding && (Leg.action==WorkshopAction.Jump?jumped:bounced);
+        flew|=motor.JetpackPowered && (Leg.action==WorkshopAction.Jump?jumped:bounced);
         ported|=motor.CrossedThisStep;
         if(motor.CrossedThisStep)crossedTick=tick;
-        if((bounced || fired>0) && !motor.Grounded && Leg.glide){
+        if((bounced || fired>0) && !motor.Grounded && Leg.jetFlight){
             if(flightTicks++==0){
                 flightStart=p;
                 if(Leg.portalSpring)result.portalSpringSeconds=(tick-crossedTick)*Time.fixedDeltaTime;
             }
             var v=motor.Body.linearVelocity;v.y=0;
-            if(motor.Gliding && v.sqrMagnitude>1)
+            if(motor.JetpackPowered && v.sqrMagnitude>1)
                 result.airTurn=Mathf.Max(result.airTurn,Vector3.Angle(Leg.portalSpring?Leg.exitDirection:Leg.Forward,v));
         }
         if(brick && pushed && motor.Grounded && Mathf.Abs(Vector3.Dot(brick.position,Leg.Side)-Leg.stop)<.14f &&
@@ -92,18 +92,18 @@ internal sealed class WorkshopCourseTrial
         if(!motor.Grounded || Mathf.Abs(p.y-WorkshopMotor.HalfHeight-dest.center.y)>.17f || margin<.2f)return;
         bool matched=Leg.action switch {WorkshopAction.Jump=>jumped,WorkshopAction.Spring or WorkshopAction.LooseSpring=>bounced,WorkshopAction.Portal=>ported,
             WorkshopAction.Wind=>wind,WorkshopAction.Push=>pushed && (Leg.brickSpring?bounced:stoodOnBrick),_=>true};
-        matched&=(!Leg.glide || glided) && (!Leg.portalSpring || (bounced && result.portalSpringSeconds>0 && result.portalSpringSeconds<1.2f));
+        matched&=(!Leg.jetFlight || flew) && (!Leg.portalSpring || (bounced && result.portalSpringSeconds>0 && result.portalSpringSeconds<1.2f));
         Matched&=matched;
-        result.trace.Add($"第 {tick} 步 · {WorkshopGenerationRequest.Names[(int)Leg.action]}{(Leg.brickSpring?" → 砖顶弹射":Leg.portalSpring?" → 出门弹射":"")}{(Leg.glide?" → 滑翔":"")} · {(matched?"动作已验证":"绕过动作")} · 抵达平台净余量 {margin:F2} m");
+        result.trace.Add($"第 {tick} 步 · {WorkshopGenerationRequest.Names[(int)Leg.action]}{(Leg.brickSpring?" → 砖顶弹射":Leg.portalSpring?" → 出门弹射":"")}{(Leg.jetFlight?" → 喷气飞行":"")} · {(matched?"动作已验证":"绕过动作")} · 抵达平台净余量 {margin:F2} m");
         result.edgeMargin=index==0?margin:Mathf.Min(result.edgeMargin,margin);
         result.landed=true;result.landing=p;
         index++;ready=installed=fired=brake=crossedTick=flightTicks=0;
-        jumpRequested=jumped=bounced=glided=wind=ported=pushed=stoodOnBrick=atPortalEntry=passedJunction=false;
+        jumpRequested=jumped=bounced=flew=wind=ported=pushed=stoodOnBrick=atPortalEntry=passedJunction=landingFlight=false;
         if(Complete)CompletionTick=tick;
         SelectBrick();
     }
     internal void ObserveInput(WorkshopInput input){
-        if(input.spacePressed && motor.Grounded)jumpRequested=true;
+        if(input.spacePressed && motor.Grounded && !motor.JetpackPowered)jumpRequested=true;
     }
     WorkshopInput Face(Vector3 direction,bool move){
         if(direction.sqrMagnitude<.00001f)return default;
@@ -157,7 +157,7 @@ internal sealed class WorkshopCourseTrial
             if(tick-installed<6)return default;
             if(!l.brickSpring)return Walk(stoodOnBrick?l.destination.center:brick.position);
             var run=Face(Quaternion.Euler(0,-4f,0)*l.Forward,true);
-            if(l.glide && bounced && !motor.Grounded)return Fly(l);
+            if(l.jetFlight && bounced && !motor.Grounded)return Fly(l);
             return run;
         }
         if(!bypass){
@@ -183,9 +183,9 @@ internal sealed class WorkshopCourseTrial
                 return Walk(l.mount);
             }
         }
-        if(l.glide && !bypass && !motor.Grounded && (bounced || fired>0))return Fly(l);
+        if(l.jetFlight && !bypass && !motor.Grounded && (bounced || fired>0))return Fly(l);
         var forward=Face(perturbJump && l.action==WorkshopAction.Jump?Quaternion.Euler(0,aimError,0)*l.Forward:l.Forward,true);
-        bool tryJump=bypass?(l.action!=WorkshopAction.Jump || l.glide):l.action==WorkshopAction.Jump || l.action==WorkshopAction.Wind;
+        bool tryJump=bypass?(l.action!=WorkshopAction.Jump || l.jetFlight):l.action==WorkshopAction.Jump || l.action==WorkshopAction.Wind;
         if(tryJump &&
             l.action!=WorkshopAction.Walk && fired==0 && Vector3.Dot(p,l.Forward)>=l.edge-.22f+(perturbJump?timingOffset*4.8f*Time.fixedDeltaTime:0) && motor.Grounded){
             fired=tick;forward.spacePressed=true;
@@ -193,11 +193,22 @@ internal sealed class WorkshopCourseTrial
         return forward;
     }
     WorkshopInput Fly(WorkshopCourse.Leg l){
+        if(landingFlight)return default;
         var target=l.destination.center;
         if(aimError!=0)target=flightStart+Quaternion.Euler(0,aimError,0)*(target-flightStart);
         var input=Walk(target);
         if(timingOffset>0 && flightTicks<=timingOffset)return input;
-        input.spaceHeld=true;input.spacePressed=!motor.Gliding || (l.portalSpring && flightTicks<=10);
+        var delta=Vector3.ProjectOnPlane(target-motor.Body.position,Vector3.up);
+        var speed=Vector3.ProjectOnPlane(motor.Body.linearVelocity,Vector3.up);
+        // Clear the platform lip, brake over its surface, then cut power to land.
+        if(motor.Body.position.y<target.y+WorkshopMotor.HalfHeight+.45f){
+            input=Face(Vector3.up,false);
+            input.boostHeld=true;
+        }else if(delta.magnitude<speed.sqrMagnitude/26f+.35f && Vector3.Dot(delta,speed)>=0){
+            input.movement=Vector2.zero;
+        }
+        landingFlight=motor.JetpackPowered && delta.magnitude<.6f && speed.magnitude<.7f;
+        input.jetpackPressed=!motor.JetpackPowered || landingFlight;
         return input;
     }
 }

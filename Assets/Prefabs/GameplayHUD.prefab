@@ -835,7 +835,7 @@ GameObject:
   - component: {fileID: 8932151547780309352}
   - component: {fileID: 5317804626786538840}
   m_Layer: 0
-  m_Name: "\u6ED1\u7FD4\u7FFC"
+  m_Name: Jetpack
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1280,7 +1280,7 @@ MonoBehaviour:
   hint: {fileID: 4153711494039584930}
   toolName: {fileID: 8704499199194649270}
   sight: {fileID: 7447429710214465336}
-  wing: {fileID: 8932151547780309352}
+  pack: {fileID: 8932151547780309352}
   slots:
   - {fileID: 4812817322672282630}
   - {fileID: 1966949750735627856}

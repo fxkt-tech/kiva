@@ -161,8 +161,8 @@ MonoBehaviour:
   exitZone:
     m_Center: {x: 0, y: 0, z: 0}
     m_Extent: {x: 0, y: 0, z: 0}
-  startingGear: 1
+  startingGear: 9
   supplyGear: 0
-  entryHint:
+  entryHint: E 点火或熄火　·　Shift 定向推进 / 空格垂直上冲　·　点按短喷，按住加速
   supplyHint:
   retryHint:

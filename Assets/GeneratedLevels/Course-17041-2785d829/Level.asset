@@ -151,6 +151,6 @@ MonoBehaviour:
     m_Extent: {x: 0.75, y: 0.55, z: 0.75}
   startingGear: 14
   supplyGear: 0
-  entryHint: "沿下层工位推砖，在砖顶装菇，展开纸翼飞向对面回廊。"
+  entryHint: "沿下层工位推砖，在砖顶装菇，按 E 启动背包飞向对面回廊。"
   supplyHint: 
   retryHint: 

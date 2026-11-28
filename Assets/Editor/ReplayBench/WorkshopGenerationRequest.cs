@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 
 [Flags] internal enum WorkshopModule { Fixed=1, Loose=2, White=4, Rock=8, Metal=16, Crystal=32, Water=64, Glass=128, All=Fixed|Loose|White|Rock|Metal|Crystal|Water|Glass }
-internal enum WorkshopAction { Walk, Jump, Push, Spring, Glide, Wind, Portal, LooseSpring }
+internal enum WorkshopAction { Walk, Jump, Push, Spring, JetFlight, Wind, Portal, LooseSpring }
 internal enum WorkshopSpace { Enclosed, Open }
 internal enum WorkshopGrade { None, Standard, Advanced, Challenge }
 
@@ -22,13 +22,13 @@ internal sealed class WorkshopGenerationRequest
     public WorkshopGear gear;
     public string sequence;
     public WorkshopAction[] actions;
-    public static readonly string[] Names={"步行","跳过断口","风扇推活动砖","踩弹弹菇起跳","展开纸翼滑翔","借风扇跨越断口","穿过传送门","从活动砖顶弹起"};
+    public static readonly string[] Names={"步行","跳过断口","风扇推活动砖","踩弹弹菇起跳","火箭背包飞行","借风扇跨越断口","穿过传送门","从活动砖顶弹起"};
     static readonly string[] Patterns={
         "(?:步行|行走|走路|走到(?:目标|出口))",
         "(?:起跳|跳跃|跳过(?:断口|缺口|沟)|助跑跳跃)",
         "(?:(?:安装|放置|用|使用)?风扇)?(?:把活动砖推|推(?:动)?(?:活动|纸)?砖)(?:到(?:止挡|断口|尽头))?",
         "(?:(?:在|从|借|踩上?)?(?:同一块|该|这块|原位|活动)?砖顶(?:的|上)?(?:装|安装)?(?:弹弹菇|菇)?(?:并)?(?:助跑)?(?:弹起|弹射|起跳)|(?:踩|借|使用|用)?(?:弹弹菇|蘑菇)(?:弹射|起跳|弹起)?|弹射)",
-        "(?:(?:展开|用|使用)?纸翼(?:滑翔|转向)?(?:到|至)?(?:目标台|目标平台|高台)?|滑翔)",
+        "(?:(?:启动|用|使用)?(?:火箭|喷气)背包(?:飞行|转向)?|喷气飞行|(?:展开|用|使用)?纸翼(?:滑翔|转向)?(?:到|至)?(?:目标台|目标平台|高台)?|滑翔)",
         "(?:借风扇跨越断口|风扇吹玩家|借风跨越|借风越过断口)",
         "(?:穿过传送门|穿门|传送|用时空枪穿门)"
     };
@@ -39,8 +39,8 @@ internal sealed class WorkshopGenerationRequest
         a==WorkshopAction.Spring && i>0 && actions[i-1]==WorkshopAction.Push?"从同一块砖顶弹射":Names[(int)a]))+" → 抵达出口";
     public string ModulesText=>string.Join("、",new[]{WorkshopModule.Fixed,WorkshopModule.Loose,WorkshopModule.White,WorkshopModule.Rock,WorkshopModule.Metal,WorkshopModule.Crystal,WorkshopModule.Water,WorkshopModule.Glass}
         .Where(Has).Select(m=>m switch {WorkshopModule.Fixed=>"固定砖",WorkshopModule.Loose=>"活动砖",WorkshopModule.White=>"白面",WorkshopModule.Rock=>"岩石面",WorkshopModule.Metal=>"金属面",WorkshopModule.Crystal=>"水晶面",WorkshopModule.Water=>"清水面",_=>"玻璃面"}));
-    public string GearText=>gear==0?"无":string.Join("、",new[]{WorkshopGear.Gun,WorkshopGear.Mushroom,WorkshopGear.Fan,WorkshopGear.Glider}
-        .Where(g=>(gear&g)!=0).Select(g=>g switch {WorkshopGear.Gun=>"时空枪",WorkshopGear.Mushroom=>"弹弹菇",WorkshopGear.Fan=>"风扇",_=>"纸翼"}));
+    public string GearText=>gear==0?"无":string.Join("、",new[]{WorkshopGear.Gun,WorkshopGear.Mushroom,WorkshopGear.Fan,WorkshopGear.Jetpack}
+        .Where(g=>(gear&g)!=0).Select(g=>g switch {WorkshopGear.Gun=>"时空枪",WorkshopGear.Mushroom=>"弹弹菇",WorkshopGear.Fan=>"风扇",_=>"火箭背包"}));
 
     internal static WorkshopGenerationRequest Atrium(WorkshopGrade grade,WorkshopSpace space){
         var r=new WorkshopGenerationRequest{version=3,grade=grade,space=space,modules=WorkshopModule.All & ~WorkshopModule.Loose};
@@ -48,11 +48,11 @@ internal sealed class WorkshopGenerationRequest
         case WorkshopGrade.Standard:
             r.gear=WorkshopGear.Gun;r.actions=new[]{WorkshopAction.Portal,WorkshopAction.Jump};break;
         case WorkshopGrade.Advanced:
-            r.modules|=WorkshopModule.Loose;r.gear=WorkshopGear.Fan|WorkshopGear.Mushroom|WorkshopGear.Glider;
-            r.actions=new[]{WorkshopAction.Push,WorkshopAction.Spring,WorkshopAction.Glide,WorkshopAction.Walk};break;
+            r.modules|=WorkshopModule.Loose;r.gear=WorkshopGear.Fan|WorkshopGear.Mushroom|WorkshopGear.Jetpack;
+            r.actions=new[]{WorkshopAction.Push,WorkshopAction.Spring,WorkshopAction.JetFlight,WorkshopAction.Walk};break;
         case WorkshopGrade.Challenge:
-            r.gear=WorkshopGear.Gun|WorkshopGear.Mushroom|WorkshopGear.Glider;
-            r.actions=new[]{WorkshopAction.Portal,WorkshopAction.Spring,WorkshopAction.Glide,WorkshopAction.Jump};break;
+            r.gear=WorkshopGear.Gun|WorkshopGear.Mushroom|WorkshopGear.Jetpack;
+            r.actions=new[]{WorkshopAction.Portal,WorkshopAction.Spring,WorkshopAction.JetFlight,WorkshopAction.Jump};break;
         default:throw new ArgumentOutOfRangeException(nameof(grade));
         }
         return r;
@@ -88,9 +88,9 @@ internal sealed class WorkshopGenerationRequest
             string missing=r.Missing(a);
             if(missing!=null)throw new ArgumentException(Names[(int)a]+"需要"+missing+"。请调整白名单或操作顺序。");
         }
-        // A requested glide needs a takeoff. Insert the character's ordinary jump when unspecified.
+        // Generated crossing legs pair a takeoff platform with a flight segment.
         for(int i=0;i<plan.Count;i++)
-            if(plan[i]==WorkshopAction.Glide && (i==0 || (plan[i-1]!=WorkshopAction.Spring && plan[i-1]!=WorkshopAction.LooseSpring && plan[i-1]!=WorkshopAction.Jump)))
+            if(plan[i]==WorkshopAction.JetFlight && (i==0 || (plan[i-1]!=WorkshopAction.Spring && plan[i-1]!=WorkshopAction.LooseSpring && plan[i-1]!=WorkshopAction.Jump)))
                 plan.Insert(i++,WorkshopAction.Jump);
         r.actions=plan.ToArray();
         return r;
@@ -100,9 +100,9 @@ internal sealed class WorkshopGenerationRequest
         var deps=new List<string>();
         if((a==WorkshopAction.Push || a==WorkshopAction.LooseSpring) && !Has(WorkshopModule.Loose))deps.Add("活动砖");
         var tool=a switch {WorkshopAction.Push or WorkshopAction.Wind=>WorkshopGear.Fan,WorkshopAction.Spring or WorkshopAction.LooseSpring=>WorkshopGear.Mushroom,
-            WorkshopAction.Glide=>WorkshopGear.Glider,WorkshopAction.Portal=>WorkshopGear.Gun,_=>WorkshopGear.None};
-        if(tool!=WorkshopGear.None && (gear&tool)==0)deps.Add(tool switch {WorkshopGear.Fan=>"风扇",WorkshopGear.Mushroom=>"弹弹菇",WorkshopGear.Glider=>"纸翼",_=>"时空枪"});
-        if(tool!=WorkshopGear.None && tool!=WorkshopGear.Glider && !Has(WorkshopModule.White))deps.Add("可安装的白面");
+            WorkshopAction.JetFlight=>WorkshopGear.Jetpack,WorkshopAction.Portal=>WorkshopGear.Gun,_=>WorkshopGear.None};
+        if(tool!=WorkshopGear.None && (gear&tool)==0)deps.Add(tool switch {WorkshopGear.Fan=>"风扇",WorkshopGear.Mushroom=>"弹弹菇",WorkshopGear.Jetpack=>"火箭背包",_=>"时空枪"});
+        if(tool!=WorkshopGear.None && tool!=WorkshopGear.Jetpack && !Has(WorkshopModule.White))deps.Add("可安装的白面");
         return deps.Count==0?null:string.Join("、",deps);
     }
 
@@ -117,7 +117,7 @@ internal sealed class WorkshopGenerationRequest
                 int mechanisms=path.Count(a=>a!=WorkshopAction.Walk && a!=WorkshopAction.Jump);
                 int links=0;
                 for(int i=1;i<path.Count;i++)
-                    if((path[i-1]==WorkshopAction.Push && path[i]==WorkshopAction.Spring) || path[i]==WorkshopAction.Glide)links++;
+                    if((path[i-1]==WorkshopAction.Push && path[i]==WorkshopAction.Spring) || path[i]==WorkshopAction.JetFlight)links++;
                 double score=mechanisms+links*.65+random.NextDouble();
                 if(score>bestScore){bestScore=score;best=new List<WorkshopAction>(path);}
             }
@@ -125,7 +125,7 @@ internal sealed class WorkshopGenerationRequest
             foreach(WorkshopAction a in Enum.GetValues(typeof(WorkshopAction))){
                 if(path.Contains(a) || Missing(a)!=null)continue;
                 var previous=path.Count==0?WorkshopAction.Walk:path[path.Count-1];
-                if(a==WorkshopAction.Glide && previous!=WorkshopAction.Jump && previous!=WorkshopAction.Spring && previous!=WorkshopAction.LooseSpring)continue;
+                if(a==WorkshopAction.JetFlight && previous!=WorkshopAction.Jump && previous!=WorkshopAction.Spring && previous!=WorkshopAction.LooseSpring)continue;
                 if(previous==WorkshopAction.Push && a!=WorkshopAction.Spring)continue;
                 if(a==WorkshopAction.Walk && path.Count>0)continue;
                 path.Add(a);Expand(path);path.RemoveAt(path.Count-1);

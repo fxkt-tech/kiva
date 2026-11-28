@@ -151,6 +151,6 @@ MonoBehaviour:
     m_Extent: {x: 0.75, y: 0.55, z: 0.75}
   startingGear: 11
   supplyGear: 0
-  entryHint: "先在远端门面前的白砖上装菇，再布置双门。出门弹起后，展开纸翼转向对岸回廊。"
+  entryHint: "先在远端门面前的白砖上装菇，再布置双门。出门弹起后，按 E 启动背包转向对岸回廊。"
   supplyHint: 
   retryHint: 

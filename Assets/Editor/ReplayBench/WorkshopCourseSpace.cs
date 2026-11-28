@@ -13,7 +13,7 @@ internal static class WorkshopCourseSpace
         int count=0;
         for(int i=0;i<actions.Length;i++){
             if(actions[i]==WorkshopAction.Push && i+1<actions.Length && actions[i+1]==WorkshopAction.Spring)i++;
-            if(i+1<actions.Length && actions[i+1]==WorkshopAction.Glide)i++;
+            if(i+1<actions.Length && actions[i+1]==WorkshopAction.JetFlight)i++;
             count++;
         }
         var headings=new int[count];

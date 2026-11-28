@@ -8,11 +8,12 @@ public sealed class WorkshopMotor : MonoBehaviour
     public Camera Eyes { get; private set; }
     public Rigidbody Body { get; private set; }
     public bool Grounded { get; private set; }
-    public bool Gliding { get; private set; }
+    public bool JetpackPowered => jetpack.Powered;
+    public bool JetpackHighThrust => jetpack.HighThrust;
     public float Yaw { get; private set; }
     float pitch,roll;
     float footRadius;
-    bool jump,glideHeld,steerJump;
+    bool jump,steerJump;
     Vector2 movement;
     Vector3 exitStart;
     public bool CrossedThisStep { get; private set; }
@@ -20,7 +21,7 @@ public sealed class WorkshopMotor : MonoBehaviour
     public Vector3 ExitCenter { get; private set; }
     double exitTick=double.NegativeInfinity;
     [SerializeField] VermilionBird bird;
-    [SerializeField] Transform glider;
+    [SerializeField] RocketPack jetpack;
     [SerializeField] GameObject gun;
     WorkshopPortals portals;
     PlayerAudio movementAudio;
@@ -37,7 +38,7 @@ public sealed class WorkshopMotor : MonoBehaviour
     }
 
     public void Equip(WorkshopGear inventory){
-        glider.gameObject.SetActive((inventory & WorkshopGear.Glider)!=0);
+        jetpack.gameObject.SetActive((inventory & WorkshopGear.Jetpack)!=0);
         gun.SetActive((inventory & WorkshopGear.Gun)!=0);
     }
 
@@ -50,25 +51,23 @@ public sealed class WorkshopMotor : MonoBehaviour
         exitTick=double.NegativeInfinity;
         Grounded=steerJump=false;
         movementAudio.ResetMovement();
+        jetpack.ShutDown();
         StopInput();
         bird.Face(Yaw);
         Look();
     }
 
-    public void StopInput(){movement=Vector2.zero;jump=glideHeld=Gliding=false;}
+    public void StopInput(){movement=Vector2.zero;jump=false;jetpack.ClearControls();}
 
-    public void InputFrame(WorkshopInput input,bool hasWing)
+    public void InputFrame(WorkshopInput input)
     {
         Yaw+=input.turn.x;
         pitch=Mathf.Clamp(pitch+input.turn.y,-89,89);
         Eyes.fieldOfView=GameSettings.Current.fieldOfView;
         roll=Mathf.MoveTowards(roll,0,240*Time.deltaTime);
         movement=input.movement;
-        if(input.spacePressed){
-            if(Grounded)jump=true;
-            else if(hasWing)glideHeld=!input.toggleGlide || !glideHeld;
-        }
-        if(!input.toggleGlide && !input.spaceHeld)glideHeld=false;
+        if(jetpack.isActiveAndEnabled)jetpack.InputFrame(input,Quaternion.Euler(pitch,Yaw,roll));
+        if(input.spacePressed && Grounded && !jetpack.Powered)jump=true;
         Look(Time.inFixedTimeStep);
     }
 
@@ -80,28 +79,40 @@ public sealed class WorkshopMotor : MonoBehaviour
         Grounded=Physics.Raycast(Body.position,Vector3.down,out var ground,reach,~0,QueryTriggerInteraction.Ignore)
             && ground.normal.y>=minGroundNormalY && Vector3.Dot(velocity,ground.normal)<=.15f
             && ground.distance<=HalfHeight+groundMargin+footRadius*(1f/ground.normal.y-1f);
-        movementAudio.Sample(Body.position, velocity.y, ground, Grounded, movement.sqrMagnitude > .001f, Grounded && jump);
         var walk=Quaternion.Euler(0,Yaw,0)*new Vector3(movement.x,0,movement.y);
-        var horizontal=new Vector3(velocity.x,0,velocity.z);
-        if(Grounded){
-            glideHeld=steerJump=false;
-            // A capsule rides higher above a slope. Drive along its support plane
-            // so climbing a ramp does not count as launching into the air.
-            var along=Vector3.ProjectOnPlane(velocity,ground.normal);
-            var target=Vector3.ProjectOnPlane(walk,ground.normal).normalized*(walk.magnitude*4.8f);
-            velocity+=Vector3.MoveTowards(along,target,27*Time.fixedDeltaTime)-along;
-            horizontal=new Vector3(velocity.x,0,velocity.z);
-            if(jump){velocity.y=Mathf.Sqrt(2*.9f*Mathf.Abs(Physics.gravity.y));steerJump=true;}
-        }else if((steerJump || glideHeld) && movement.sqrMagnitude>.01f){
-            // Retain launch momentum; bank towards the chosen direction while gliding.
-            float speed=glideHeld?Mathf.Max(6.5f,horizontal.magnitude):4.8f;
-            horizontal=Vector3.MoveTowards(horizontal,walk*speed,(glideHeld?11:12)*Time.fixedDeltaTime);
+        if(jetpack.Powered){
+            steerJump=false;
+            movementAudio.ResetMovement();
+            velocity=jetpack.Fly(velocity,Quaternion.Euler(pitch,Yaw,roll),movement,walk);
+            Body.AddForce(-Physics.gravity,ForceMode.Acceleration);
+        }else{
+            movementAudio.Sample(Body.position, velocity.y, ground, Grounded, movement.sqrMagnitude > .001f, Grounded && jump);
+            velocity=WalkOrJump(velocity,walk,ground.normal);
         }
-        Gliding=glideHeld && !Grounded;
-        if(Gliding && velocity.y< -1.5f)velocity.y=Mathf.MoveTowards(velocity.y,-1.5f,23*Time.fixedDeltaTime);
-        velocity.x=horizontal.x;velocity.z=horizontal.z;
         jump=false;
         Body.linearVelocity=velocity;
+        CrossPortal(velocity);
+    }
+
+    Vector3 WalkOrJump(Vector3 velocity,Vector3 walk,Vector3 normal)
+    {
+        if(Grounded){
+            steerJump=false;
+            // A capsule rides higher above a slope. Drive along its support plane
+            // so climbing a ramp does not count as launching into the air.
+            var along=Vector3.ProjectOnPlane(velocity,normal);
+            var target=Vector3.ProjectOnPlane(walk,normal).normalized*(walk.magnitude*4.8f);
+            velocity+=Vector3.MoveTowards(along,target,27*Time.fixedDeltaTime)-along;
+            if(jump){velocity.y=Mathf.Sqrt(2*.9f*Mathf.Abs(Physics.gravity.y));steerJump=true;}
+        }else if(steerJump && movement.sqrMagnitude>.01f){
+            var horizontal=new Vector3(velocity.x,0,velocity.z);
+            velocity+=Vector3.MoveTowards(horizontal,walk*4.8f,12*Time.fixedDeltaTime)-horizontal;
+        }
+        return velocity;
+    }
+
+    void CrossPortal(Vector3 velocity)
+    {
         CrossedThisStep=portals.Crossing(Body.position+Vector3.up*EyeOffset,velocity,out var point,out var turn,out var after,out float overshoot,true);
         if(!CrossedThisStep)return;
         movementAudio.ResetMovement();
@@ -134,6 +145,6 @@ public sealed class WorkshopMotor : MonoBehaviour
 
     public void Pose(){
         Look();bird.Pose(Body.linearVelocity,Yaw,Grounded,Time.deltaTime);
-        if(glider.gameObject.activeSelf)glider.localScale=new Vector3(Gliding?1f:.24f,1,1);
+        jetpack.Pose();
     }
 }

@@ -8,7 +8,7 @@ using UnityEngine;
 public sealed class GameSettings
 {
     public float sensitivity=1;
-    public bool invertY,glideToggle;
+    public bool invertY;
     public int fieldOfView=70,portalDepth=-1,frameCap;
     public bool vSync=true;
     public int shadowResolution=2048;
@@ -135,8 +135,6 @@ public sealed class GameSettings
             .Help("转动视角的快慢。1.0 是默认手感，数值越大转得越快。"),
         SettingItem.Toggle("操作","反转 Y 轴",s=>s.invertY,(s,v)=>s.invertY=v)
             .Help("开启后，鼠标向前推视角向下，向后拉视角向上。"),
-        SettingItem.Toggle("操作","滑翔方式",s=>s.glideToggle,(s,v)=>s.glideToggle=v,"按住空格","按一下切换")
-            .Help("按住：松开空格就收起纸翼。切换：空中按一下展开，再按一下收起。"),
         SettingItem.Slider("画面","视野角",s=>s.fieldOfView,(s,v)=>s.fieldOfView=Mathf.RoundToInt(v),60,100,5,"0")
             .Help("视野的宽窄。数值大看得更广，但画面边缘会拉伸。"),
         SettingItem.Slider("画面","门中门层数",s=>s.portalDepth,(s,v)=>s.portalDepth=Mathf.RoundToInt(v),0,4,1,"0")

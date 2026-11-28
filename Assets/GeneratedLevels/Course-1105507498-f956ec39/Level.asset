@@ -83,6 +83,6 @@ MonoBehaviour:
     m_Extent: {x: 0.75, y: 0.55, z: 0.75}
   startingGear: 15
   supplyGear: 0
-  entryHint: "步行 → 跳过断口 → 踩弹弹菇起跳 → 展开纸翼滑翔 → 穿过传送门 → 踩弹弹菇起跳 → 穿过传送门 → 抵达出口"
+  entryHint: "步行 → 跳过断口 → 踩弹弹菇起跳 → 火箭背包飞行 → 穿过传送门 → 踩弹弹菇起跳 → 穿过传送门 → 抵达出口"
   supplyHint: 
   retryHint: 

@@ -365,11 +365,12 @@ public static class WorkshopLevelGenerator
             input=Modular?course.Command(tick):job.phase==Phase.Search?search.Command(tick,0):PositiveInput();
         }
         if(inputTape!=null){Apply(viewDriver.ReplayInput(tick,input));return;}
-        // Only movement persists in the generated commands. Keep every click and turn.
+        // Held inputs persist. Record all button edges and changes in direction.
         var commands=recording.commands;
-        var previous=commands.Count==0?Vector2.zero:commands[commands.Count-1].input.movement;
-        bool wasHeld=commands.Count>0 && commands[commands.Count-1].input.spaceHeld;
-        if(input.primary || input.secondary || input.spacePressed || wasHeld!=input.spaceHeld || input.selectMask!=0 || input.turn.x!=0 || input.turn.y!=0 || previous!=input.movement)
+        var previous=commands.Count==0?default:commands[commands.Count-1].input;
+        if(input.primary || input.secondary || input.spacePressed || input.jetpackPressed || input.boostPressed ||
+            previous.boostHeld!=input.boostHeld || previous.ascendHeld!=input.ascendHeld ||
+            input.selectMask!=0 || input.turn.x!=0 || input.turn.y!=0 || previous.movement!=input.movement)
             commands.Add(new TimedInput{tick=tick,input=input});
         Apply(input);
     }
@@ -392,13 +393,13 @@ public static class WorkshopLevelGenerator
 
     static void Apply(WorkshopInput input)
     {
-        if(Modular)course.ObserveInput(input);
         if(input.primary && (input.selectMask & (1<<(int)WorkshopTool.Mushroom))!=0)springClicked=true;
         if(runStart==0 && springClicked && input.movement.sqrMagnitude>0){runStart=tick;runFrom=motor.Body.position;}
         puzzle.ApplyInput(input);
+        if(Modular)course.ObserveInput(input);
         if(assessment==null)return;
         bool click=input.primary || input.secondary;
-        bool takeoff=input.spacePressed && motor.Grounded;
+        bool takeoff=input.spacePressed && motor.Grounded && !motor.JetpackPowered;
         if(!click && !takeoff)return;
         int i=Modular?course.Index:0;
         bool spring=click && (input.selectMask&(1<<(int)WorkshopTool.Mushroom))!=0;

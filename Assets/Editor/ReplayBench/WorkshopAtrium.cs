@@ -83,7 +83,7 @@ internal static class WorkshopAtrium
             Block("槽边承台",1,-2,0,1,1,4);
             WorkshopCourse.Channel(blocks,loose,new Vector3Int(0,-1,0),1,4);
             Bank("风扇墙基",0,-1,1,1,-1);
-            var station=new Leg{action=WorkshopAction.Push,brickSpring=true,glide=true,origin=At(0,-1,0),
+            var station=new Leg{action=WorkshopAction.Push,brickSpring=true,jetFlight=true,origin=At(0,-1,0),
                 stop=3.5f*Cell,approach=new Vector3(-.42f,0,1.1f),mount=new Vector3(.75f,-.58f,0),
                 destination=Deck(east,upper,north-3,width,5)};
             legs.Add(station);
@@ -102,7 +102,7 @@ internal static class WorkshopAtrium
                 Block("出门弹射白面",2,-1,north-2,1,1,1,BlockFaces.WhiteTop);
                 portal.exitMount=At(2.5f,.5f,north);
                 portal.springMount=At(2.5f,0,north-1.5f);portal.exitDirection=Vector3.back;
-                portal.portalSpring=portal.glide=true;
+                portal.portalSpring=portal.jetFlight=true;
             }else{
                 int wallX=east+width/2;
                 Block("出口门面",wallX,upper,gateZ+1,1,1,1,BlockFaces.WhiteBack);
@@ -126,8 +126,8 @@ internal static class WorkshopAtrium
         var glance=(goal-spawn).normalized+(legs[0].approach-spawn).normalized;
         float yaw=Mathf.Atan2(glance.x,glance.z)*Mathf.Rad2Deg;
         var map=WorkshopCourse.Map(r,id,"纸坊中庭 · "+r.GradeText,blocks,loose,spawn,goal,yaw);
-        map.entryHint=push?"沿下层工位推砖，在砖顶装菇，展开纸翼飞向对面回廊。":
-            chain?"先在远端门面前的白砖上装菇，再布置双门。出门弹起后，展开纸翼转向对岸回廊。":"在工位布置双门，到上层回廊后跳过排水缺口。";
+        map.entryHint=push?"沿下层工位推砖，在砖顶装菇，启动火箭背包飞向对面回廊。":
+            chain?"先在远端门面前的白砖上装菇，再布置双门。出门弹起后，启动火箭背包转向对岸回廊。":"在工位布置双门，到上层回廊后跳过排水缺口。";
         return map;
     }
 }

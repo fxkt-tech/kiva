@@ -11,7 +11,7 @@ internal static class WorkshopCourse
     [Serializable] internal sealed class Leg
     {
         public WorkshopAction action;
-        public bool brickSpring,glide;
+        public bool brickSpring,jetFlight;
         public Vector3 approach,mount,exitMount,origin;
         public Bounds destination;
         public float edge,stop;
@@ -94,7 +94,7 @@ internal static class WorkshopCourse
         for(int i=0;i<r.actions.Length;i++){
             var leg=new Leg{action=r.actions[i]};
             if(leg.action==WorkshopAction.Push && i+1<r.actions.Length && r.actions[i+1]==WorkshopAction.Spring){leg.brickSpring=true;i++;}
-            if(i+1<r.actions.Length && r.actions[i+1]==WorkshopAction.Glide){leg.glide=true;i++;}
+            if(i+1<r.actions.Length && r.actions[i+1]==WorkshopAction.JetFlight){leg.jetFlight=true;i++;}
             int index=legs.Count;
             var tiles=r.version>=2?new List<BrickRegion>():blocks;
             var loose=r.version>=2?new List<LooseBrick>():bricks;
@@ -116,8 +116,8 @@ internal static class WorkshopCourse
             switch(leg.action){
             case WorkshopAction.Walk: break;
             case WorkshopAction.Jump:
-                near+=leg.glide?random.Next(5,7):random.Next(1,3);
-                if(leg.glide)height-=2;
+                near+=leg.jetFlight?random.Next(5,7):random.Next(1,3);
+                if(leg.jetFlight)height-=2;
                 break;
             case WorkshopAction.Spring:
             case WorkshopAction.LooseSpring:
@@ -125,7 +125,7 @@ internal static class WorkshopCourse
                     Recess(tiles,edge,height,lane);
                     loose.Add(new LooseBrick{label="弹射活动砖",cell=new Vector3Int(edge-1,height-1,lane),mass=2,faces=BlockFaces.WhiteTop});
                 }else tiles.Add(Region("弹射白面",edge-1,height-1,lane,1,1,1,BlockFaces.WhiteTop));
-                near+=leg.glide?random.Next(9,11):random.Next(4,6);height+=leg.glide?0:2;
+                near+=leg.jetFlight?random.Next(9,11):random.Next(4,6);height+=leg.jetFlight?0:2;
                 break;
             case WorkshopAction.Wind:
                 tiles.Add(Region("顺风安装面",edge-5,height,lane+1,1,1,1,BlockFaces.WhiteRight));
@@ -148,7 +148,7 @@ internal static class WorkshopCourse
                 leg.approach=leg.origin+new Vector3(-.42f,Cell,1.1f);
                 leg.stop=leg.origin.z+(stop-.5f)*Cell;
                 leg.mount=leg.origin+new Vector3(.75f,.92f,0);
-                if(leg.brickSpring){near=at.x+(leg.glide?10:4);height+=3;lane=at.z+(leg.glide?7:8);depth=7;}
+                if(leg.brickSpring){near=at.x+(leg.jetFlight?10:4);height+=3;lane=at.z+(leg.jetFlight?7:8);depth=7;}
                 else{
                     near=at.x+2;lane=at.z+3;
                     tiles.Add(Region("移开风扇的位置",at.x-2,at.y,at.z+stop-2,1,1,1,BlockFaces.WhiteTop));

@@ -4,7 +4,7 @@ using UnityEngine;
 // Produces ordinary look, move and click inputs. Turning and waiting consume real physics time.
 internal sealed class WorkshopPlayerView
 {
-    internal const int TapeVersion=2;
+    internal const int TapeVersion=3;
     readonly WorkshopMotor motor;
     readonly PlacementPreview preview;
     readonly float speed;
@@ -31,13 +31,14 @@ internal sealed class WorkshopPlayerView
 
     internal WorkshopInput ReplayInput(int tick,WorkshopInput observed){
         if(followingWorld)return observed;
-        // Between recorded changes only movement and held space persist.
-        var saved=new WorkshopInput{movement=held.movement,spaceHeld=held.spaceHeld};
+        // Repeat held controls between samples. Button presses only apply on their recorded tick.
+        var saved=new WorkshopInput{movement=held.movement,boostHeld=held.boostHeld,ascendHeld=held.ascendHeld};
         if(cursor<program.commands.Count && program.commands[cursor].tick==tick)
             saved=program.commands[cursor++].input;
         held=saved;
         if(saved.selectMask==observed.selectMask && saved.primary==observed.primary && saved.secondary==observed.secondary &&
-            saved.spacePressed==observed.spacePressed && saved.spaceHeld==observed.spaceHeld &&
+            saved.spacePressed==observed.spacePressed && saved.ascendHeld==observed.ascendHeld && saved.jetpackPressed==observed.jetpackPressed &&
+            saved.boostPressed==observed.boostPressed && saved.boostHeld==observed.boostHeld &&
             (saved.turn-observed.turn).sqrMagnitude<.0004f && (saved.movement-observed.movement).sqrMagnitude<.000001f)return saved;
         // Contact with a brick or a portal rim can shift the following takeoff or aim.
         // Finish the recorded route from the actual physics state, checking every installation.
@@ -67,7 +68,7 @@ internal sealed class WorkshopPlayerView
         if(lookAt.HasValue)desired=ErrorTo(lookAt.Value);
         var turn=Turn(desired);
         // A player can strafe while watching the brick. Keep the requested direction of travel
-        // in world space as the real head turns; jumps and gliding still use the real motor.
+        // in world space as the real head turns; jumps and jet flight still use the real motor.
         var local=Quaternion.Euler(0,intent.turn.x-turn.x,0)*new Vector3(intent.movement.x,0,intent.movement.y);
         intent.movement=new Vector2(local.x,local.z);
         intent.turn=turn;

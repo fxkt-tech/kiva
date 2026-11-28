@@ -7,7 +7,7 @@ internal sealed class WorkshopViewAssessment
     internal readonly WorkshopGenerationReport.ViewAssessment result=new WorkshopGenerationReport.ViewAssessment();
     readonly WorkshopMotor motor;
     readonly bool measureFlight;
-    bool wasGliding;
+    bool wasPowered;
     Vector3 previousPosition,motion,straightHeading,previousRoute,previousLook;
     float straight;
     string lastAction;
@@ -27,8 +27,8 @@ internal sealed class WorkshopViewAssessment
             if(motion.sqrMagnitude>=.35f*.35f)MeasureMotion();
         }
         previousPosition=p;
-        if(measureFlight && wasGliding!=motor.Gliding){
-            wasGliding=motor.Gliding;Look(wasGliding?"展开纸翼":"滑翔抵达");
+        if(measureFlight && wasPowered!=motor.JetpackPowered){
+            wasPowered=motor.JetpackPowered;Look(wasPowered?"启动火箭背包":"关闭火箭背包");
         }
     }
     void MeasureMotion(){
