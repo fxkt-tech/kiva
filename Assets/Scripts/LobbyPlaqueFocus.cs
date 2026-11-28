@@ -9,7 +9,7 @@ public sealed class LobbyPlaqueFocus : MonoBehaviour, IPointerEnterHandler, IPoi
     [SerializeField] bool selectOnHover;
     bool pointerOver, selected;
 
-    public void Bind(CanvasGroup overlay){highlight=overlay;}
+    public void Bind(CanvasGroup overlay,bool followPointer=false){highlight=overlay;selectOnHover=followPointer;Refresh();}
     void OnEnable(){selected=EventSystem.current && EventSystem.current.currentSelectedGameObject==gameObject;Refresh();}
     void OnDisable(){pointerOver=selected=false;Refresh();}
     public void OnPointerEnter(PointerEventData data){

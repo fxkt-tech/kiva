@@ -11,6 +11,17 @@ public sealed class LobbyCrystalFrame : MaskableGraphic
     [SerializeField] Color litEdge = Color.white;
     [SerializeField] Color shadedEdge = Color.clear;
 
+    public void Style(float cut, float width, Color top, Color bottom, Color light, Color shade)
+    {
+        corner = cut;
+        rimWidth = width;
+        color = top;
+        lower = bottom;
+        litEdge = light;
+        shadedEdge = shade;
+        SetVerticesDirty();
+    }
+
     protected override void OnPopulateMesh(VertexHelper vh)
     {
         vh.Clear();

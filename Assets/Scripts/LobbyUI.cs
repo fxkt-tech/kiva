@@ -8,7 +8,10 @@ public sealed class LobbyUI : SceneUI
     [SerializeField] GameObject modeRail;
     [SerializeField] CanvasGroup home;
     [SerializeField] LobbyLevelSelection selectionPrefab;
+    [SerializeField] Button gear;
+    [SerializeField] SettingsPanel settingsPrefab;
     LobbyLevelSelection selection;
+    SettingsPanel settings;
     bool choosing;
     Action<int> play;
 
@@ -16,6 +19,7 @@ public sealed class LobbyUI : SceneUI
     {
         play = onPlay;
         mode.onClick.AddListener(OpenLevels);
+        gear.onClick.AddListener(OpenSettings);
         NightUi.Focus(mode);
     }
 
@@ -27,22 +31,44 @@ public sealed class LobbyUI : SceneUI
             selection = Instantiate(selectionPrefab, transform, false);
             selection.Bind(Back, PlayLevel);
         }
-        home.interactable = home.blocksRaycasts = false;
-        modeRail.SetActive(false);
+        ShowHome(false);
         choosing = true;
         selection.Show(true, (RectTransform)mode.transform);
     }
 
     public override void Back()
     {
+        if (settings && settings.isActiveAndEnabled)
+        {
+            settings.Back();
+            return;
+        }
         if (!choosing) return;
         choosing = false;
         selection.Show(false, (RectTransform)mode.transform, () =>
         {
-            modeRail.SetActive(true);
-            home.interactable = home.blocksRaycasts = true;
+            ShowHome(true);
             NightUi.Focus(mode);
         });
+    }
+
+    void OpenSettings()
+    {
+        if (!home.interactable) return;
+        if (!settings) settings = Instantiate(settingsPrefab, transform, false);
+        ShowHome(false);
+        settings.Open(() =>
+        {
+            settings.Close();
+            ShowHome(true);
+            NightUi.Focus(gear);
+        });
+    }
+
+    void ShowHome(bool visible)
+    {
+        home.interactable = home.blocksRaycasts = visible;
+        modeRail.SetActive(visible);
     }
 
     void PlayLevel(int sceneIndex)

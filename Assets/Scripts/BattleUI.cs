@@ -31,6 +31,7 @@ public sealed class BattleUI : SceneUI
     public void SetPaused(bool paused)
     {
         hudGroup.interactable = hudGroup.blocksRaycasts = !paused;
+        hudGroup.alpha = paused ? 0f : 1f;
         if (paused)
         {
             priorFocus = EventSystem.current.currentSelectedGameObject;

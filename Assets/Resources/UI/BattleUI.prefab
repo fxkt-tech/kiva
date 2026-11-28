@@ -260,7 +260,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 4948284168328331815, guid: d1358f361614ea746b20840d9132f191, type: 3}
       propertyPath: m_Name
-      value: PausePanel
+      value: SettingsPanel
       objectReference: {fileID: 0}
     - target: {fileID: 5196934250438956260, guid: d1358f361614ea746b20840d9132f191, type: 3}
       propertyPath: m_Pivot.x

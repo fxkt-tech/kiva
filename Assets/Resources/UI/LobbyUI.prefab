@@ -262,6 +262,8 @@ MonoBehaviour:
   modeRail: {fileID: 5307460507764636949}
   home: {fileID: 5293647348727064895}
   selectionPrefab: {fileID: 8305044401814392386, guid: bc6c19bbb0609d540bd51bd4fc59f7db, type: 3}
+  gear: {fileID: 9150774647781058944}
+  settingsPrefab: {fileID: 7566824425558777787, guid: d1358f361614ea746b20840d9132f191, type: 3}
 --- !u!1 &2479905281422009595
 GameObject:
   m_ObjectHideFlags: 0
