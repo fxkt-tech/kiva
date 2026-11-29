@@ -1,21 +1,25 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Kiva.Core;
 
-public sealed class LobbyScene : MonoBehaviour
+namespace Kiva.Lobby
 {
-    void Start()
+    public sealed class LobbyScene : MonoBehaviour
     {
-        GameSettings.Current.Apply();
-        AudioManager.Instance.PlayLobby();
-        GameSettings.Current.ApplyDisplay();
-        UIManager.Instance.Show<LobbyUI>(this, ui => ui.Bind(Play));
-    }
+        void Start()
+        {
+            GameSettings.Current.Apply();
+            AudioManager.Instance.PlayLobby();
+            GameSettings.Current.ApplyDisplay();
+            UIManager.Instance.Show<LobbyUI>(this, ui => ui.Bind(Play));
+        }
 
-    void Play(int sceneIndex)
-    {
-        if (!enabled) return;
-        enabled = false;
-        UIManager.Instance.Release(gameObject.scene);
-        SceneManager.LoadSceneAsync(sceneIndex);
+        void Play(int sceneIndex)
+        {
+            if (!enabled) return;
+            enabled = false;
+            UIManager.Instance.Release(gameObject.scene);
+            SceneManager.LoadSceneAsync(sceneIndex);
+        }
     }
 }

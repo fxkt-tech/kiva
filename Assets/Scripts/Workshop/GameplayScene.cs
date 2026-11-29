@@ -1,39 +1,44 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Kiva.Core;
+using Kiva.UI;
 
-public sealed class GameplayScene : MonoBehaviour
+namespace Kiva.Workshop
 {
-    [SerializeField] FerryPuzzle level;
-    [SerializeField] WorkshopLayout layout;
-
-    void Awake() => level.gameObject.SetActive(false);
-
-    void Start()
+    public sealed class GameplayScene : MonoBehaviour
     {
-        GameSettings.Current.Apply();
-        UIManager.Instance.Show<BattleUI>(this, Begin);
-    }
+        [SerializeField] FerryPuzzle level;
+        [SerializeField] WorkshopLayout layout;
 
-    void Begin(BattleUI ui)
-    {
-        ui.Bind(TogglePause, ReturnToLobby, layout.Definition.title);
-        level.gameObject.SetActive(true);
-        level.Build(ui.Hud, layout, ReturnToLobby, ui.SetPaused);
-        level.Begin();
-        AudioManager.Instance.PlayGameplay();
-    }
+        void Awake() => level.gameObject.SetActive(false);
 
-    public void TogglePause()
-    {
-        if (enabled && level.isActiveAndEnabled) level.TogglePause();
-    }
+        void Start()
+        {
+            GameSettings.Current.Apply();
+            UIManager.Instance.Show<BattleUI>(this, Begin);
+        }
 
-    void ReturnToLobby()
-    {
-        if (!enabled) return;
-        enabled = false;
-        UIManager.Instance.Release(gameObject.scene);
-        level.gameObject.SetActive(false);
-        SceneManager.LoadSceneAsync("Lobby");
+        void Begin(BattleUI ui)
+        {
+            ui.Bind(TogglePause, ReturnToLobby, layout.Definition.title);
+            level.gameObject.SetActive(true);
+            level.Build(ui.Hud, layout, ReturnToLobby, ui.SetPaused);
+            level.Begin();
+            AudioManager.Instance.PlayGameplay();
+        }
+
+        public void TogglePause()
+        {
+            if (enabled && level.isActiveAndEnabled) level.TogglePause();
+        }
+
+        void ReturnToLobby()
+        {
+            if (!enabled) return;
+            enabled = false;
+            UIManager.Instance.Release(gameObject.scene);
+            level.gameObject.SetActive(false);
+            SceneManager.LoadSceneAsync("Lobby");
+        }
     }
 }

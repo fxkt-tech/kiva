@@ -1,40 +1,44 @@
 using UnityEditor;
 using UnityEngine;
+using Kiva.Workshop;
 
-[CustomPropertyDrawer(typeof(BlockFaces))]
-public sealed class BlockFacesDrawer : PropertyDrawer
+namespace Kiva.EditorTools
 {
-    internal static readonly string[] Sides = { "左面", "右面", "底面", "顶面", "背面", "正面" };
-
-    public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
+    [CustomPropertyDrawer(typeof(BlockFaces))]
+    public sealed class BlockFacesDrawer : PropertyDrawer
     {
-        float line = EditorGUIUtility.singleLineHeight;
-        return property.isExpanded ? line + Sides.Length * (line + EditorGUIUtility.standardVerticalSpacing) : line;
-    }
+        internal static readonly string[] Sides = { "左面", "右面", "底面", "顶面", "背面", "正面" };
 
-    public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
-    {
-        EditorGUI.BeginProperty(position, label, property);
-        position.height = EditorGUIUtility.singleLineHeight;
-        property.isExpanded = EditorGUI.Foldout(position, property.isExpanded, "六面材质", true);
-        if (property.isExpanded)
+        public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
         {
-            using (new EditorGUI.IndentLevelScope())
+            float line = EditorGUIUtility.singleLineHeight;
+            return property.isExpanded ? line + Sides.Length * (line + EditorGUIUtility.standardVerticalSpacing) : line;
+        }
+
+        public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
+        {
+            EditorGUI.BeginProperty(position, label, property);
+            position.height = EditorGUIUtility.singleLineHeight;
+            property.isExpanded = EditorGUI.Foldout(position, property.isExpanded, "六面材质", true);
+            if (property.isExpanded)
             {
-                var faces = (BlockFaces)property.intValue;
-                for (int side = 0; side < Sides.Length; side++)
+                using (new EditorGUI.IndentLevelScope())
                 {
-                    position.y += position.height + EditorGUIUtility.standardVerticalSpacing;
-                    EditorGUI.BeginChangeCheck();
-                    var kind = (SurfaceKind)EditorGUI.EnumPopup(position, Sides[side], faces.At(side));
-                    if (EditorGUI.EndChangeCheck())
+                    var faces = (BlockFaces)property.intValue;
+                    for (int side = 0; side < Sides.Length; side++)
                     {
-                        faces = faces.With(side, kind);
-                        property.intValue = (int)faces;
+                        position.y += position.height + EditorGUIUtility.standardVerticalSpacing;
+                        EditorGUI.BeginChangeCheck();
+                        var kind = (SurfaceKind)EditorGUI.EnumPopup(position, Sides[side], faces.At(side));
+                        if (EditorGUI.EndChangeCheck())
+                        {
+                            faces = faces.With(side, kind);
+                            property.intValue = (int)faces;
+                        }
                     }
                 }
             }
+            EditorGUI.EndProperty();
         }
-        EditorGUI.EndProperty();
     }
 }

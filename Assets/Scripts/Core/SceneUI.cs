@@ -1,6 +1,9 @@
 using UnityEngine;
 
-public abstract class SceneUI : MonoBehaviour
+namespace Kiva.Core
 {
-    public abstract void Back();
+    public abstract class SceneUI : MonoBehaviour
+    {
+        public abstract void Back();
+    }
 }

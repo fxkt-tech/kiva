@@ -2,116 +2,119 @@ using System;
 using UnityEngine;
 using UnityEngine.Audio;
 
-[RequireComponent(typeof(AudioListener))]
-public sealed class AudioManager : MonoBehaviour
+namespace Kiva.Core
 {
-    [Serializable]
-    public sealed class Track
+    [RequireComponent(typeof(AudioListener))]
+    public sealed class AudioManager : MonoBehaviour
     {
-        public string title;
-        public AudioClip clip;
+        [Serializable]
+        public sealed class Track
+        {
+            public string title;
+            public AudioClip clip;
+        }
+
+        [SerializeField] Track[] lobbyTracks;
+        [SerializeField] AudioClip gameplayMusic, buttonClick;
+        [SerializeField] AudioMixerGroup musicGroup, uiGroup;
+        AudioSource current, outgoing, ui;
+        Transform listenerView;
+        const float FadeSeconds = .45f;
+
+        public static AudioManager Instance { get; private set; }
+        public int TrackCount => lobbyTracks.Length;
+        public int SelectedTrack { get; private set; }
+        public string Title(int index) => lobbyTracks[index].title;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetInstance() => Instance = null;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Bootstrap()
+        {
+            if (!Instance) Instantiate(Resources.Load<GameObject>("Audio/AudioManager"));
+        }
+
+        void Awake()
+        {
+            if (Instance && Instance != this) { Destroy(gameObject); return; }
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+            lobbyTracks = Array.FindAll(lobbyTracks, track => track != null && track.clip);
+            SelectedTrack = Mathf.Max(0, Array.FindIndex(lobbyTracks, track => track.clip.name == GameSettings.Current.lobbyTrack));
+            current = CreateSource(musicGroup, true);
+            outgoing = CreateSource(musicGroup, true);
+            ui = CreateSource(uiGroup, false);
+            ui.ignoreListenerPause = true;
+        }
+
+        AudioSource CreateSource(AudioMixerGroup group, bool loop)
+        {
+            var source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = loop;
+            source.outputAudioMixerGroup = group;
+            return source;
+        }
+
+        public void PlayLobby()
+        {
+            listenerView = null;
+            SwitchMusic(TrackCount > 0 ? lobbyTracks[SelectedTrack].clip : null);
+        }
+
+        public void FollowView(Transform view) => listenerView = view;
+
+        void LateUpdate()
+        {
+            if (listenerView) transform.SetPositionAndRotation(listenerView.position, listenerView.rotation);
+        }
+
+        public void PlayGameplay() => SwitchMusic(gameplayMusic);
+
+        public void SelectLobbyTrack(int index)
+        {
+            if (index < 0 || index >= TrackCount || index == SelectedTrack) return;
+            SelectedTrack = index;
+            GameSettings.Current.lobbyTrack = lobbyTracks[index].clip.name;
+            GameSettings.Current.Save();
+            PlayLobby();
+        }
+
+        void SwitchMusic(AudioClip clip)
+        {
+            if (current.clip == clip) return;
+            (outgoing, current) = (current, outgoing);
+            // Reversing an unfinished fade can reuse the still-playing track.
+            if (current.clip == clip) return;
+            current.Stop();
+            current.volume = 0;
+            current.clip = clip;
+            if (clip) current.Play();
+        }
+
+        void Update()
+        {
+            float step = Time.unscaledDeltaTime / FadeSeconds;
+            if (current.clip && current.volume < 1) current.volume = Mathf.MoveTowards(current.volume, 1, step);
+            if (!outgoing.clip) return;
+            outgoing.volume = Mathf.MoveTowards(outgoing.volume, 0, step);
+            if (outgoing.volume > 0) return;
+            outgoing.Stop();
+            outgoing.clip = null;
+        }
+
+        public void Click() => ui.PlayOneShot(buttonClick);
+
+        public void ApplyVolumes(GameSettings settings)
+        {
+            var mixer = musicGroup.audioMixer;
+            mixer.SetFloat("MasterVolume", Decibels(settings.masterVolume));
+            mixer.SetFloat("MusicVolume", Decibels(settings.musicVolume));
+            mixer.SetFloat("UIVolume", Decibels(settings.uiVolume));
+            mixer.SetFloat("SFXVolume", Decibels(settings.sfxVolume));
+        }
+
+        static float Decibels(float percent) => percent <= 0 ? -80 : 20 * Mathf.Log10(Mathf.Clamp(percent, .01f, 100f) / 100f);
     }
-
-    [SerializeField] Track[] lobbyTracks;
-    [SerializeField] AudioClip gameplayMusic, buttonClick;
-    [SerializeField] AudioMixerGroup musicGroup, uiGroup;
-    AudioSource current, outgoing, ui;
-    Transform listenerView;
-    const float FadeSeconds = .45f;
-
-    public static AudioManager Instance { get; private set; }
-    public int TrackCount => lobbyTracks.Length;
-    public int SelectedTrack { get; private set; }
-    public string Title(int index) => lobbyTracks[index].title;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetInstance() => Instance = null;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    static void Bootstrap()
-    {
-        if (!Instance) Instantiate(Resources.Load<GameObject>("Audio/AudioManager"));
-    }
-
-    void Awake()
-    {
-        if (Instance && Instance != this) { Destroy(gameObject); return; }
-        Instance = this;
-        DontDestroyOnLoad(gameObject);
-        lobbyTracks = Array.FindAll(lobbyTracks, track => track != null && track.clip);
-        SelectedTrack = Mathf.Max(0, Array.FindIndex(lobbyTracks, track => track.clip.name == GameSettings.Current.lobbyTrack));
-        current = CreateSource(musicGroup, true);
-        outgoing = CreateSource(musicGroup, true);
-        ui = CreateSource(uiGroup, false);
-        ui.ignoreListenerPause = true;
-    }
-
-    AudioSource CreateSource(AudioMixerGroup group, bool loop)
-    {
-        var source = gameObject.AddComponent<AudioSource>();
-        source.playOnAwake = false;
-        source.loop = loop;
-        source.outputAudioMixerGroup = group;
-        return source;
-    }
-
-    public void PlayLobby()
-    {
-        listenerView = null;
-        SwitchMusic(TrackCount > 0 ? lobbyTracks[SelectedTrack].clip : null);
-    }
-
-    public void FollowView(Transform view) => listenerView = view;
-
-    void LateUpdate()
-    {
-        if (listenerView) transform.SetPositionAndRotation(listenerView.position, listenerView.rotation);
-    }
-
-    public void PlayGameplay() => SwitchMusic(gameplayMusic);
-
-    public void SelectLobbyTrack(int index)
-    {
-        if (index < 0 || index >= TrackCount || index == SelectedTrack) return;
-        SelectedTrack = index;
-        GameSettings.Current.lobbyTrack = lobbyTracks[index].clip.name;
-        GameSettings.Current.Save();
-        PlayLobby();
-    }
-
-    void SwitchMusic(AudioClip clip)
-    {
-        if (current.clip == clip) return;
-        (outgoing, current) = (current, outgoing);
-        // Reversing an unfinished fade can reuse the still-playing track.
-        if (current.clip == clip) return;
-        current.Stop();
-        current.volume = 0;
-        current.clip = clip;
-        if (clip) current.Play();
-    }
-
-    void Update()
-    {
-        float step = Time.unscaledDeltaTime / FadeSeconds;
-        if (current.clip && current.volume < 1) current.volume = Mathf.MoveTowards(current.volume, 1, step);
-        if (!outgoing.clip) return;
-        outgoing.volume = Mathf.MoveTowards(outgoing.volume, 0, step);
-        if (outgoing.volume > 0) return;
-        outgoing.Stop();
-        outgoing.clip = null;
-    }
-
-    public void Click() => ui.PlayOneShot(buttonClick);
-
-    public void ApplyVolumes(GameSettings settings)
-    {
-        var mixer = musicGroup.audioMixer;
-        mixer.SetFloat("MasterVolume", Decibels(settings.masterVolume));
-        mixer.SetFloat("MusicVolume", Decibels(settings.musicVolume));
-        mixer.SetFloat("UIVolume", Decibels(settings.uiVolume));
-        mixer.SetFloat("SFXVolume", Decibels(settings.sfxVolume));
-    }
-
-    static float Decibels(float percent) => percent <= 0 ? -80 : 20 * Mathf.Log10(Mathf.Clamp(percent, .01f, 100f) / 100f);
 }
