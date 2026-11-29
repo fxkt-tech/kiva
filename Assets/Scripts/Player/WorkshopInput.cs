@@ -19,7 +19,7 @@ namespace Kiva.Player
         public int selectMask, cycle;
 
         // False while gameplay input is off (menus, pause, level complete) or no device is attached.
-        public static bool Read(out WorkshopInput input)
+        public static bool Read(out WorkshopInput input, bool flying = false)
         {
             input = default;
             if (!GameInput.GameplayEnabled) return false;
@@ -34,6 +34,8 @@ namespace Kiva.Player
             input.spacePressed = jump.WasPressedThisFrame();
             input.ascendHeld = jump.IsPressed();
             input.jetpackPressed = GameInput.Action("Jetpack").WasPressedThisFrame();
+            if (!flying && !input.jetpackPressed && GameInput.Action("Walk").IsPressed())
+                input.movement *= WorkshopMotor.WalkSpeed / WorkshopMotor.GroundSpeed;
             var boost = GameInput.Action("Boost");
             input.boostPressed = boost.WasPressedThisFrame();
             input.boostHeld = boost.IsPressed();

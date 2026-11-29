@@ -14,12 +14,20 @@ namespace Kiva.Player
             public AudioClip[] clips;
         }
 
+        struct MovementClips
+        {
+            public AudioClip[] walk, run, takeoff, landing;
+        }
+
+        const string OriginalMovement = "Vermilion/MovementAudio/";
         [SerializeField] AudioMixerGroup sfxGroup;
         [SerializeField] AudioClip jump, land;
         [SerializeField] AudioClip wind, scrape, metalLanding;
         [SerializeField] Footsteps[] footsteps;
         [SerializeField, Min(.1f)] float stride = .95f;
         AudioSource source, airflow, rubbing;
+        MovementClips[] original;
+        AudioClip[] takeoffCloth, landingCloth;
         Vector3 previousPosition;
         float distance;
         bool wasGrounded;
@@ -30,6 +38,21 @@ namespace Kiva.Player
             source = CreateVoice(gameObject, sfxGroup);
             rubbing = CreateVoice(gameObject, sfxGroup);
             airflow = CreateVoice(gameObject, sfxGroup, wind);
+            var surfaces = (SurfaceKind[])Enum.GetValues(typeof(SurfaceKind));
+            original = new MovementClips[surfaces.Length];
+            foreach (var surface in surfaces)
+            {
+                string path = OriginalMovement + surface + "/";
+                original[(int)surface] = new MovementClips
+                {
+                    walk = Resources.LoadAll<AudioClip>(path + "Walk"),
+                    run = Resources.LoadAll<AudioClip>(path + "Run"),
+                    takeoff = Resources.LoadAll<AudioClip>(path + "Takeoff"),
+                    landing = Resources.LoadAll<AudioClip>(path + "Landing")
+                };
+            }
+            takeoffCloth = Resources.LoadAll<AudioClip>(OriginalMovement + "Cloth/Takeoff");
+            landingCloth = Resources.LoadAll<AudioClip>(OriginalMovement + "Cloth/Landing");
         }
 
         internal static AudioSource CreateVoice(GameObject owner, AudioMixerGroup group, AudioClip loop = null)
@@ -76,7 +99,10 @@ namespace Kiva.Player
         {
             if (jumped)
             {
-                source.PlayOneShot(jump);
+                var surface = Surface(ground.collider, ground.normal);
+                if (!PlayVariant(OriginalClips(surface).takeoff, .9f))
+                    source.PlayOneShot(jump);
+                PlayVariant(takeoffCloth, .5f);
                 distance = 0;
             }
             else if (!grounded) distance = 0;
@@ -93,10 +119,25 @@ namespace Kiva.Player
             wasGrounded = grounded && !jumped;
         }
 
+        internal void StepSound(RaycastHit ground, Footfall stepSound)
+        {
+            var surface = Surface(ground.collider, ground.normal);
+            var clips = OriginalClips(surface);
+            bool running = stepSound == Footfall.Run;
+            float volume = running ? 1f : .8f;
+            if (!PlayVariant(running ? clips.run : clips.walk, volume))
+                PlayFootstep(surface, volume);
+        }
+
         public void Impact(ContactPoint contact, bool floor, float speed)
         {
             var surface = Surface(contact.otherCollider, contact.normal);
             float level = Mathf.Lerp(.26f, 1f, Mathf.InverseLerp(1.4f, 12, speed));
+            if (floor)
+            {
+                PlayVariant(landingCloth, level * .45f);
+                if (PlayVariant(OriginalClips(surface).landing, level)) return;
+            }
             if (floor && surface == SurfaceKind.Metal && speed >= 4)
                 source.PlayOneShot(metalLanding, level);
             else
@@ -126,15 +167,21 @@ namespace Kiva.Player
             return block.Faces.At(side);
         }
 
+        MovementClips OriginalClips(SurfaceKind surface) =>
+            (uint)surface < original.Length ? original[(int)surface] : default;
+
         void PlayFootstep(SurfaceKind surface, float volume)
         {
             foreach (var bank in footsteps)
-            {
-                if (bank.surface != surface || bank.clips.Length == 0) continue;
-                source.PlayOneShot(bank.clips[step % bank.clips.Length], volume);
-                step = (step + 1) % bank.clips.Length;
-                return;
-            }
+                if (bank.surface == surface && PlayVariant(bank.clips, volume)) return;
+        }
+
+        bool PlayVariant(AudioClip[] clips, float volume)
+        {
+            if (clips == null || clips.Length == 0) return false;
+            source.PlayOneShot(clips[step % clips.Length], volume);
+            step = (step + 1) & int.MaxValue;
+            return true;
         }
     }
 }

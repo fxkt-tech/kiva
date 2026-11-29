@@ -22,6 +22,7 @@ namespace Kiva.Lobby
         [SerializeField] Vector2 viewAngles;
         [SerializeField] Texture2D profileMarks;
         [SerializeField] string designation;
+        [SerializeField] string overviewEntrance, overviewIdle, voiceFolder, introductionVoice;
         [Header("总览展示数据")]
         [SerializeField, Range(1, 6)] int rarity = 6;
         [SerializeField, Min(1)] int level = 1;
@@ -37,6 +38,10 @@ namespace Kiva.Lobby
         public Vector2 ViewAngles => viewAngles;
         public Texture2D ProfileMarks => profileMarks;
         public string Designation => designation;
+        public string OverviewEntrance => overviewEntrance;
+        public string OverviewIdle => overviewIdle;
+        public string VoiceFolder => voiceFolder;
+        public string IntroductionVoice => introductionVoice;
         public int Rarity => rarity;
         public int Level => level;
         public int Promotion => promotion;

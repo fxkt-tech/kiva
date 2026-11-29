@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: c667e43a83bc4ed4a9124013dfba5852
+guid: 50ad01629b5349519d119583c0b0c1b2
 AudioImporter:
   externalObjects: {}
   serializedVersion: 8
@@ -18,6 +18,6 @@ AudioImporter:
   loadInBackground: 0
   ambisonic: 0
   3D: 1
-  userData: 
-  assetBundleName: 
-  assetBundleVariant: 
+  userData: "光线沉降. Source: user-provided MP4."
+  assetBundleName:
+  assetBundleVariant:

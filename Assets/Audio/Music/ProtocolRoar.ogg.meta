@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 8da0b6f081e3f9942ba2d2c1d5ed28c6
+guid: c667e43a83bc4ed4a9124013dfba5852
 AudioImporter:
   externalObjects: {}
   serializedVersion: 8
@@ -18,6 +18,6 @@ AudioImporter:
   loadInBackground: 0
   ambisonic: 0
   3D: 1
-  userData: 
+  userData: "协议化轰鸣. Source: user-provided MP4."
   assetBundleName: 
   assetBundleVariant: 

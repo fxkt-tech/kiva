@@ -8,7 +8,7 @@ namespace Kiva.EditorTools
     // Produces ordinary look, move and click inputs. Turning and waiting consume real physics time.
     internal sealed class WorkshopPlayerView
     {
-        internal const int TapeVersion = 3;
+        internal const int TapeVersion = 4;
         readonly WorkshopMotor motor;
         readonly PlacementPreview preview;
         readonly float speed;
@@ -52,10 +52,9 @@ namespace Kiva.EditorTools
             return observed;
         }
 
-        Vector3 Eye => motor.Body.position + Vector3.up * (.90f * WorkshopMotor.BirdScale - WorkshopMotor.HalfHeight);
         Vector2 ErrorTo(Vector3 point)
         {
-            Vector3 d = point - Eye;
+            Vector3 d = point - motor.Eyes.transform.position;
             float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
             float pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
             return new Vector2(Mathf.DeltaAngle(motor.Yaw, yaw), Mathf.DeltaAngle(motor.Eyes.transform.eulerAngles.x, pitch));
@@ -96,8 +95,9 @@ namespace Kiva.EditorTools
                     throw new InvalidOperationException("安装目标或道具与录制路线不一致。");
             }
             click = intent; target = point; face = null; steady = waiting = 0;
-            var ray = point - Eye;
-            if (Physics.Raycast(Eye, ray, out var hit, 35f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide)
+            var origin = motor.ToolOrigin;
+            var ray = point - origin;
+            if (Physics.Raycast(origin, ray, out var hit, 35f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide)
                 && Vector3.Distance(hit.point, point) < .12f)
             {
                 face = hit.collider.GetComponentInParent<WorkshopFace>();

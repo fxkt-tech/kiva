@@ -67,7 +67,7 @@ namespace Kiva.EditorTools
         {
             if (!attempted)
             {
-                attempted = true; var eye = motor.Eyes.transform.position;
+                attempted = true; var eye = motor.ToolOrigin;
                 hasTargets = Find(eye, eye, default, false, out near);
                 if (hasTargets && tool == WorkshopTool.Gun) hasTargets = Find(eye, leg.destination.center + Vector3.up * .75f, near, true, out far);
             }

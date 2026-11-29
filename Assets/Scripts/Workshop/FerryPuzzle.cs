@@ -63,6 +63,7 @@ namespace Kiva.Workshop
                 Cycle(1);
             motor.Equip(gear);
             Transform spawn = checkpoint ? layout.Checkpoint : layout.Spawn;
+            Physics.SyncTransforms();
             motor.Spawn(spawn.position, spawn.eulerAngles.y, checkpoint ? 8 : -4);
             Physics.SyncTransforms();
             Restarted?.Invoke();
@@ -122,7 +123,7 @@ namespace Kiva.Workshop
 
         void Update()
         {
-            if (paused || !WorkshopInput.Read(out var input))
+            if (paused || !WorkshopInput.Read(out var input, motor.JetpackPowered))
                 return;
             if (CollectInput != null)
                 CollectInput(input);
@@ -150,14 +151,8 @@ namespace Kiva.Workshop
             if (selected == WorkshopTool.Gun && secondary)
                 slot = 1;
             bool owned = WorkshopToolSpec.Owned(gear, (int)selected);
-            aim = owned ? placement.Aim(motor.Eyes, slot) : default;
+            aim = owned ? Aim(slot) : default;
             bool fire = primary || (selected == WorkshopTool.Gun && secondary);
-            if (!fire && selected == WorkshopTool.Gun && !aim.Valid && aim.mount.face)
-            {
-                var other = placement.Check(aim.mount.face, aim.mount.Position, 1);
-                if (other.Valid)
-                    aim = other;
-            }
             if (fire && owned)
             {
                 if (aim.Valid)
@@ -165,6 +160,21 @@ namespace Kiva.Workshop
                 else
                     hud.Hint(aim.reason, 1.3f);
             }
+            else aim = AlternatePortal(aim);
+            PaintAim();
+        }
+
+        PlacementAim Aim(int slot) => placement.Aim(motor.Eyes, motor.ToolOrigin, motor.Body, slot);
+
+        PlacementAim AlternatePortal(PlacementAim currentAim)
+        {
+            if (selected != WorkshopTool.Gun || currentAim.Valid || !currentAim.mount.face) return currentAim;
+            var other = placement.Check(currentAim.mount.face, currentAim.mount.Position, 1);
+            return other.Valid ? other : currentAim;
+        }
+
+        void PaintAim()
+        {
             preview.Show(motor.Eyes, selected, aim);
             hud.Paint(selected, gear, aim.Valid, placement.Portals.Open(0), placement.Portals.Open(1), motor.JetpackPowered, motor.JetpackHighThrust);
         }
@@ -202,6 +212,12 @@ namespace Kiva.Workshop
         void LateUpdate()
         {
             motor.Pose();
+            if (!paused && !finished && hud && hud.isActiveAndEnabled)
+            {
+                aim = WorkshopToolSpec.Owned(gear, (int)selected)
+                    ? AlternatePortal(Aim(WorkshopToolSpec.For(selected).slot)) : default;
+                PaintAim();
+            }
             placement.Portals.Draw(motor.Eyes);
         }
 

@@ -40,7 +40,7 @@ namespace Kiva.Tests
         public void EveryActionTheReaderUsesExists()
         {
             Assert.That(GameInput.Asset, Is.Not.Null, "Resources/" + GameInput.AssetPath);
-            foreach (var name in new[] { "Move", "Look", "LookStick", "Jump", "Jetpack", "Boost", "Primary", "Secondary",
+            foreach (var name in new[] { "Move", "Walk", "Look", "LookStick", "Jump", "Jetpack", "Boost", "Primary", "Secondary",
                          "Tool1", "Tool2", "Tool3", "CycleScroll", "CyclePrevious", "CycleNext", "Retry", "Restart" })
                 Assert.That(GameInput.Action(name), Is.Not.Null, name);
         }
@@ -75,6 +75,19 @@ namespace Kiva.Tests
 
             WorkshopInput.Read(out var input);
             Assert.That(input.movement.magnitude, Is.EqualTo(1).Within(1e-4f));
+        }
+
+        [Test]
+        public void HeldWalkSlowsGroundMovementOnly()
+        {
+            Frame(Key.W, Key.LeftCtrl);
+            WorkshopInput.Read(out var walking);
+            WorkshopInput.Read(out var flying, flying: true);
+            Assert.That(walking.movement.y, Is.EqualTo(WorkshopMotor.WalkSpeed / WorkshopMotor.GroundSpeed).Within(1e-4f));
+            Assert.That(flying.movement.y, Is.EqualTo(1).Within(1e-4f));
+            Frame(Key.W);
+            WorkshopInput.Read(out var running);
+            Assert.That(running.movement.y, Is.EqualTo(1).Within(1e-4f));
         }
 
         [Test]

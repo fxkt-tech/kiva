@@ -172,12 +172,13 @@ namespace Kiva.EditorTools
         WorkshopInput Place(Vector3 point, WorkshopTool tool, bool secondary = false)
         {
             MountPoint = point;
-            var eye = motor.Body.position + Vector3.up * (.90f * WorkshopMotor.BirdScale - WorkshopMotor.HalfHeight);
-            var input = Face(point - eye, false);
-            input.selectMask = 1 << (int)tool;
-            input.primary = !secondary;
-            input.secondary = secondary;
-            return input;
+            return new WorkshopInput
+            {
+                turn = motor.AimTurn(point),
+                selectMask = 1 << (int)tool,
+                primary = !secondary,
+                secondary = secondary
+            };
         }
         internal WorkshopInput Command(int tick)
         {

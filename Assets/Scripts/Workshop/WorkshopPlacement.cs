@@ -51,6 +51,7 @@ namespace Kiva.Workshop
         // Blue, vermilion, mushroom and fan each retain one installation.
         readonly SurfaceMount[] mounts = new SurfaceMount[4];
         readonly PaperDevice[] devices;
+        readonly RaycastHit[] hits = new RaycastHit[16];
         public WorkshopPortals Portals { get; }
 
         public WorkshopPlacement(Transform root, PortalWindow[] windows, PaperDevice[] tools)
@@ -60,14 +61,42 @@ namespace Kiva.Workshop
             foreach (var device in devices) device.gameObject.SetActive(false);
         }
 
-        public PlacementAim Aim(Camera eye, int slot)
+        public PlacementAim Aim(Camera view, Vector3 toolOrigin, Rigidbody player, int slot)
         {
-            if (!Physics.Raycast(eye.transform.position, eye.transform.forward, out var hit, 35f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
+            const float reach = 35f;
+            var sight = view.ViewportPointToRay(new Vector3(.5f, .5f, 0));
+            if (!Trace(sight.origin, sight.direction, reach + Vector3.Distance(sight.origin, toolOrigin), player, out var hit))
                 return new PlacementAim { reason = "需要白面" };
             var face = hit.collider.GetComponentInParent<WorkshopFace>();
             if (!face || !face.AllowsInstallation || Vector3.Dot(face.transform.forward, hit.normal) < .95f)
                 return new PlacementAim { reason = "需要白面" };
+
+            var toTarget = hit.point - toolOrigin;
+            float distance = toTarget.magnitude;
+            if (distance > reach) return new PlacementAim { reason = "超出放置距离" };
+            if (Vector3.Dot(toTarget, hit.normal) >= 0 || (distance > .025f &&
+                Trace(toolOrigin, toTarget / distance, distance - .025f, player, out _)))
+                return new PlacementAim { reason = "角色与目标之间有遮挡" };
             return Check(face, hit.point, slot);
+        }
+
+        bool Trace(Vector3 origin, Vector3 direction, float length, Rigidbody player, out RaycastHit closest)
+        {
+            const int mask = Physics.DefaultRaycastLayers;
+            const QueryTriggerInteraction triggers = QueryTriggerInteraction.Collide;
+            int count = Physics.RaycastNonAlloc(origin, direction, hits, length, mask, triggers);
+            var found = count == hits.Length ? Physics.RaycastAll(origin, direction, length, mask, triggers) : hits;
+            if (found != hits) count = found.Length;
+            closest = default;
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                var hit = found[i];
+                if (hit.rigidbody == player || hit.distance >= nearest) continue;
+                closest = hit;
+                nearest = hit.distance;
+            }
+            return closest.collider;
         }
 
         public PlacementAim Check(WorkshopFace face, Vector3 world, int slot)

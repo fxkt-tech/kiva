@@ -283,8 +283,20 @@ namespace Kiva.Tests
             Assert.That(marks.All(i => i.texture && i.texture.width >= 1024), Is.True);
             Assert.That(mech.HullMeshes().Any(r => mech.Mounts.Any(m => r.transform.IsChildOf(m.Visual))), Is.False);
             var buttons = overview.GetComponentsInChildren<Button>();
-            buttons.Single(b => b.name == "能力值").onClick.Invoke();
-            Assert.That(labels.Any(t => t.text.Contains("力量　" + mech.Strength)), Is.True);
+            var actionsTab = buttons.Single(b => b.name == "动作列表");
+            var detailPanel = (RectTransform)actionsTab.transform.parent;
+            var portrait = (RectTransform)view.transform.parent;
+            var portraitPosition = portrait.anchoredPosition;
+            var portraitSize = portrait.sizeDelta;
+            Assert.That(detailPanel.rect.width, Is.EqualTo(266f));
+            Assert.That(detailPanel.anchoredPosition.y, Is.EqualTo(-52 * detailPanel.localScale.y).Within(.01f));
+            Assert.That(detailPanel.rect.height, Is.GreaterThan(600f));
+            CollectionAssert.AreEqual(new[] { "总览", "动作列表", "语音列表" },
+                buttons.Where(b => b.transform.parent == detailPanel).Select(b => b.name));
+            actionsTab.onClick.Invoke();
+            Assert.That(detailPanel.Find("动作列表内容").gameObject.activeInHierarchy, Is.True);
+            Assert.That(portrait.anchoredPosition, Is.EqualTo(portraitPosition));
+            Assert.That(portrait.sizeDelta, Is.EqualTo(portraitSize));
             Assert.That(view.GetComponent<RawImage>().texture, Is.SameAs(texture));
             UIManager.Instance.Cancel();
             Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(entry.gameObject));

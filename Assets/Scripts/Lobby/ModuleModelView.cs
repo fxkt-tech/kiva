@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Kiva.Player;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Rendering;
@@ -21,6 +22,15 @@ namespace Kiva.Lobby
         RectTransform groundShadow;
         readonly List<Vector3> hullCorners = new List<Vector3>();
         Vector3 feet;
+        Vector3 portraitCenter;
+        GameObject animatedModel;
+        Transform[] joints;
+        (Vector3 position, Quaternion rotation, Vector3 scale)[] restPose;
+        AnimationClip playing, idle;
+        double started;
+        bool looping, covered;
+
+        public bool HasCharacterPortrait => animatedModel;
 
         public void Show(ModuleDefinition module)
         {
@@ -34,10 +44,18 @@ namespace Kiva.Lobby
         {
             image = GetComponent<RawImage>();
             groundShadow = shadow;
-            SetUp(mech.Title, mech.HullMeshes(), mech.ViewAngles);
+            var replacement = mech.Designation == "VERMILION" ? VermilionModel.Load() : null;
+            SetUp(mech.Title, mech.HullMeshes(), new Vector2(180, 0), replacement);
+            if (!HasCharacterPortrait || !view) return;
+            var entrance = LoadClip(mech.OverviewEntrance);
+            idle = LoadClip(mech.OverviewIdle);
+            if (CanPlay(entrance)) Play(entrance);
+            else StartIdle();
         }
 
-        void SetUp(string title, IEnumerable<MeshRenderer> parts, Vector2 initialAngles)
+        static AnimationClip LoadClip(string path) => string.IsNullOrEmpty(path) ? null : Resources.Load<AnimationClip>(path);
+
+        void SetUp(string title, IEnumerable<MeshRenderer> parts, Vector2 initialAngles, GameObject replacement = null)
         {
             studio = new GameObject(title + "展示摄影棚");
             pivot = new GameObject("模型转轴").transform;
@@ -47,35 +65,69 @@ namespace Kiva.Lobby
             var layer = LayerMask.NameToLayer("ModulePreview");
             Bounds bounds = default;
             bool hasMesh = false;
-            foreach (var part in parts)
+            if (replacement)
+            {
+                var model = new VermilionModel(Instantiate(replacement, assembly), layer);
+                animatedModel = model.Root.gameObject;
+                joints = animatedModel.GetComponentsInChildren<Transform>();
+                restPose = new (Vector3, Quaternion, Vector3)[joints.Length];
+                for (int i = 0; i < joints.Length; i++)
+                    restPose[i] = (joints[i].localPosition, joints[i].localRotation, joints[i].localScale);
+                foreach (var skin in animatedModel.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    // Frame the neutral pose without relying on the rig's culling bounds.
+                    var mesh = new Mesh();
+                    skin.BakeMesh(mesh);
+                    mesh.RecalculateBounds();
+                    AddBounds(skin.transform, mesh.bounds);
+                    Destroy(mesh);
+                }
+            }
+            else foreach (var part in parts)
             {
                 if (!part || !part.TryGetComponent<MeshFilter>(out var filter) || !filter.sharedMesh) continue;
                 // Copy only visible geometry. Gameplay audio and flight behaviours belong to the equipped prefab.
+                AddPart(part, filter.sharedMesh);
+            }
+
+            void AddPart(Renderer part, Mesh mesh)
+            {
                 var copy = new GameObject(part.name, typeof(MeshFilter), typeof(MeshRenderer));
                 copy.layer = layer;
                 copy.transform.SetParent(assembly, false);
                 copy.transform.SetLocalPositionAndRotation(part.transform.position, part.transform.rotation);
                 copy.transform.localScale = part.transform.lossyScale;
-                copy.GetComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+                copy.GetComponent<MeshFilter>().sharedMesh = mesh;
                 var renderer = copy.GetComponent<MeshRenderer>();
                 renderer.sharedMaterials = part.sharedMaterials;
-                if (groundShadow)
+                AddBounds(copy.transform, mesh.bounds);
+            }
+
+            void AddBounds(Transform part, Bounds box)
+            {
+                for (int i = 0; i < 8; i++)
                 {
-                    var box = renderer.localBounds;
-                    for (int i = 0; i < 8; i++)
-                    {
-                        var corner = new Vector3((i & 1) == 0 ? box.min.x : box.max.x,
-                            (i & 2) == 0 ? box.min.y : box.max.y, (i & 4) == 0 ? box.min.z : box.max.z);
-                        hullCorners.Add(copy.transform.TransformPoint(corner));
-                    }
+                    var corner = part.TransformPoint(new Vector3((i & 1) == 0 ? box.min.x : box.max.x,
+                        (i & 2) == 0 ? box.min.y : box.max.y, (i & 4) == 0 ? box.min.z : box.max.z));
+                    if (groundShadow) hullCorners.Add(corner);
+                    if (hasMesh) bounds.Encapsulate(corner);
+                    else bounds = new Bounds(corner, Vector3.zero);
+                    hasMesh = true;
                 }
-                if (hasMesh) bounds.Encapsulate(renderer.bounds);
-                else bounds = renderer.bounds;
-                hasMesh = true;
             }
             if (!hasMesh) return;
             float radius = Mathf.Max(.01f, bounds.extents.magnitude);
             extents = bounds.extents;
+            if (animatedModel)
+            {
+                foreach (var joint in joints)
+                {
+                    if (joint.name != "頭") continue;
+                    portraitCenter = joint.position - bounds.center;
+                    break;
+                }
+                groundShadow.gameObject.SetActive(false);
+            }
             assembly.localPosition = -bounds.center;
             if (groundShadow)
             {
@@ -130,44 +182,104 @@ namespace Kiva.Lobby
 
         public void OnDrag(PointerEventData data)
         {
-            if (!view || data.button != PointerEventData.InputButton.Left) return;
+            if (!view || groundShadow || data.button != PointerEventData.InputButton.Left) return;
             float scale = 220 / Mathf.Max(1, image.rectTransform.rect.width * image.canvas.scaleFactor);
             angles.x -= data.delta.x * scale;
-            if (!groundShadow) angles.y = Mathf.Clamp(angles.y + data.delta.y * scale, -75, 75);
+            angles.y = Mathf.Clamp(angles.y + data.delta.y * scale, -75, 75);
             dirty = true;
+        }
+
+        public bool CanPlay(AnimationClip clip) => animatedModel && clip && clip.length > 0;
+
+        public void Play(AnimationClip clip)
+        {
+            if (covered || !CanPlay(clip)) return;
+            StartPlayback(clip, false);
+        }
+
+        void StartIdle(double start = double.NaN) => StartPlayback(idle, true, start);
+
+        void StartPlayback(AnimationClip clip, bool loop, double start = double.NaN)
+        {
+            RestorePose();
+            playing = CanPlay(clip) ? clip : null;
+            looping = loop;
+            started = start;
+            dirty = true;
+        }
+
+        public void SetCovered(bool value)
+        {
+            if (covered == value) return;
+            covered = value;
+            if (covered) playing = null;
+            else if (HasCharacterPortrait) StartIdle();
+        }
+
+        void SamplePose()
+        {
+            if (!playing) return;
+            double now = Time.unscaledTimeAsDouble;
+            if (double.IsNaN(started)) started = now;
+            double elapsed = now - started;
+            if (!looping && elapsed >= playing.length)
+            {
+                StartIdle(started + playing.length);
+                if (!playing) return;
+                elapsed = now - started;
+            }
+            playing.SampleAnimation(animatedModel, (float)(looping ? elapsed % playing.length : elapsed));
+        }
+
+        void RestorePose()
+        {
+            for (int i = 0; i < joints.Length; i++)
+            {
+                var (position, rotation, scale) = restPose[i];
+                joints[i].SetLocalPositionAndRotation(position, rotation);
+                joints[i].localScale = scale;
+            }
         }
 
         void LateUpdate()
         {
-            if (!view) return;
-            int size = Mathf.Clamp(Mathf.CeilToInt(image.rectTransform.rect.width * image.canvas.scaleFactor), 128, 1536);
-            if (!target || size != target.width || !target.IsCreated())
+            if (!view || covered) return;
+            var pixelSize = image.rectTransform.rect.size * image.canvas.scaleFactor;
+            pixelSize *= Mathf.Min(1, 1536 / Mathf.Max(1, Mathf.Max(pixelSize.x, pixelSize.y)));
+            int width = Mathf.Max(128, Mathf.CeilToInt(pixelSize.x));
+            int height = Mathf.Max(128, Mathf.CeilToInt(pixelSize.y));
+            if (!target || width != target.width || height != target.height || !target.IsCreated())
             {
                 ReleaseTarget();
-                target = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32) {
+                target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) {
                     name = "模型预览", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
                 };
                 target.antiAliasing = SystemInfo.GetRenderTextureSupportedMSAASampleCount(
-                    new RenderTextureDescriptor(size, size, RenderTextureFormat.ARGB32, 24) { msaaSamples = 4 });
+                    new RenderTextureDescriptor(width, height, RenderTextureFormat.ARGB32, 24) { msaaSamples = 4 });
                 target.Create();
                 image.texture = view.targetTexture = target;
+                view.aspect = (float)width / height;
                 dirty = true;
             }
-            if (!dirty) return;
-            pivot.localRotation = Quaternion.Euler(angles.y, 0, 0) * Quaternion.Euler(0, angles.x, 0);
-            if (groundShadow) FrameChassis();
-            else
+            if (!dirty && !playing) return;
+            if (dirty)
             {
-                // Keep even unusually long modules inside the square during free rotation.
-                var right = Quaternion.Inverse(pivot.localRotation) * Vector3.right;
-                var up = Quaternion.Inverse(pivot.localRotation) * Vector3.up;
-                float ProjectedHalfSize(Vector3 axis) =>
-                    Mathf.Abs(axis.x) * extents.x + Mathf.Abs(axis.y) * extents.y + Mathf.Abs(axis.z) * extents.z;
-                view.orthographicSize = Mathf.Max(.01f, Mathf.Max(ProjectedHalfSize(right), ProjectedHalfSize(up)) * 1.14f);
+                pivot.localRotation = Quaternion.Euler(angles.y, 0, 0) * Quaternion.Euler(0, angles.x, 0);
+                if (groundShadow) FrameChassis();
+                else
+                {
+                    // Keep even unusually long modules inside the square during free rotation.
+                    var right = Quaternion.Inverse(pivot.localRotation) * Vector3.right;
+                    var up = Quaternion.Inverse(pivot.localRotation) * Vector3.up;
+                    float ProjectedHalfSize(Vector3 axis) =>
+                        Mathf.Abs(axis.x) * extents.x + Mathf.Abs(axis.y) * extents.y + Mathf.Abs(axis.z) * extents.z;
+                    view.orthographicSize = Mathf.Max(.01f, Mathf.Max(ProjectedHalfSize(right), ProjectedHalfSize(up)) * 1.14f);
+                }
             }
             studio.SetActive(true);
             try
             {
+                SamplePose();
                 RenderPipeline.SubmitRenderRequest(view, new UniversalRenderPipeline.SingleCameraRequest { destination = target });
             }
             finally
@@ -182,6 +294,16 @@ namespace Kiva.Lobby
             var turn = pivot.localRotation;
             var projected = new Bounds(turn * hullCorners[0], Vector3.zero);
             foreach (var point in hullCorners) projected.Encapsulate(turn * point);
+            if (animatedModel)
+            {
+                float centerX = (turn * portraitCenter).x;
+                float halfWidth = Mathf.Max(projected.max.x - centerX, centerX - projected.min.x);
+                float cropHeight = Mathf.Max(projected.size.y * .325f, halfWidth * 1.04f / view.aspect) * 1.90f;
+                view.orthographicSize = cropHeight * .5f;
+                view.transform.localPosition = new Vector3(centerX, projected.max.y - view.orthographicSize,
+                    view.transform.localPosition.z);
+                return;
+            }
             view.orthographicSize = Mathf.Max(.01f, Mathf.Max(projected.extents.x, projected.extents.y) * 1.07f);
             view.transform.localPosition = new Vector3(projected.center.x, projected.center.y, view.transform.localPosition.z);
             Vector2 contact = (turn * feet - projected.center) / (2 * view.orthographicSize);
@@ -197,6 +319,13 @@ namespace Kiva.Lobby
             target.Release();
             Destroy(target);
         }
+
+        void OnEnable()
+        {
+            if (view && HasCharacterPortrait && !covered) StartIdle();
+        }
+
+        void OnDisable() => playing = null;
 
         void OnDestroy()
         {

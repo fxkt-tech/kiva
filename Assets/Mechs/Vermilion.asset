@@ -24,6 +24,10 @@ MonoBehaviour:
   viewAngles: {x: 143, y: -9}
   profileMarks: {fileID: 6192944022281365145, guid: 3ec09c0df4889c045b40ea439d78fad6, type: 3}
   designation: VERMILION
+  overviewEntrance: Vermilion/Actions/a_actor_azrila_ui_overview_start
+  overviewIdle: Vermilion/Actions/a_actor_azrila_ui_overview_loop
+  voiceFolder: Vermilion/Voices/Chinese
+  introductionVoice: chr_0009_azrila_introduce_01
   rarity: 6
   level: 20
   promotion: 0

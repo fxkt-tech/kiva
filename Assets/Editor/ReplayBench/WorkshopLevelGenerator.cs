@@ -212,7 +212,9 @@ namespace Kiva.EditorTools
         static string RulesHash()
         {
             var parts = new System.Text.StringBuilder(Application.unityVersion);
-            foreach (var script in new[] { "FerryPuzzle", "WorkshopMotor", "WorkshopGeometry", "PaperTerrain", "PaperDevice", "WorkshopPlacement", "WorkshopLayout", "WorkshopBlock", "BlockFaces", "WorkshopFace" })
+            foreach (var script in new[] { "Workshop/FerryPuzzle", "Player/WorkshopMotor", "Player/WorkshopCamera",
+                "Portals/WorkshopPortals", "Workshop/WorkshopGeometry", "Workshop/PaperTerrain", "Workshop/PaperDevice",
+                "Workshop/WorkshopPlacement", "Workshop/WorkshopLayout", "Workshop/WorkshopBlock", "Workshop/BlockFaces", "Workshop/WorkshopFace" })
                 parts.Append(AssetDatabase.GetAssetDependencyHash("Assets/Scripts/" + script + ".cs"));
             foreach (var prefab in new[] { "WorkshopRig", "LayoutTemplate" })
                 parts.Append(AssetDatabase.GetAssetDependencyHash("Assets/Prefabs/" + prefab + ".prefab"));
@@ -552,11 +554,7 @@ namespace Kiva.EditorTools
         static WorkshopInput Place(Vector3 point, WorkshopTool tool)
         {
             mountPoint = point;
-            var eye = motor.Body.position + Vector3.up * (.90f * WorkshopMotor.BirdScale - WorkshopMotor.HalfHeight);
-            var input = Aim(point - eye);
-            input.selectMask = 1 << (int)tool;
-            input.primary = true;
-            return input;
+            return new WorkshopInput { turn = motor.AimTurn(point), selectMask = 1 << (int)tool, primary = true };
         }
 
         static WorkshopInput PositiveInput()

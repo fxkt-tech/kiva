@@ -16,7 +16,7 @@ namespace Kiva.Core
 
         [SerializeField] Track[] lobbyTracks;
         [SerializeField] AudioClip gameplayMusic, buttonClick;
-        [SerializeField] AudioMixerGroup musicGroup, uiGroup;
+        [SerializeField] AudioMixerGroup musicGroup, uiGroup, voiceGroup;
         AudioSource current, outgoing, ui;
         Transform listenerView;
         const float FadeSeconds = .45f;
@@ -58,9 +58,13 @@ namespace Kiva.Core
             Instance = null;
         }
 
-        AudioSource CreateSource(AudioMixerGroup group, bool loop)
+        AudioSource CreateSource(AudioMixerGroup group, bool loop) => CreateSource(gameObject, group, loop);
+
+        internal AudioSource CreateVoicePreview(GameObject owner) => CreateSource(owner, voiceGroup, false);
+
+        static AudioSource CreateSource(GameObject owner, AudioMixerGroup group, bool loop)
         {
-            var source = gameObject.AddComponent<AudioSource>();
+            var source = owner.AddComponent<AudioSource>();
             source.playOnAwake = false;
             source.loop = loop;
             source.outputAudioMixerGroup = group;
@@ -123,6 +127,7 @@ namespace Kiva.Core
             mixer.SetFloat("MusicVolume", Decibels(settings.musicVolume));
             mixer.SetFloat("UIVolume", Decibels(settings.uiVolume));
             mixer.SetFloat("SFXVolume", Decibels(settings.sfxVolume));
+            mixer.SetFloat("VoiceVolume", Decibels(settings.voiceVolume));
         }
 
         static float Decibels(float percent) => percent <= 0 ? -80 : 20 * Mathf.Log10(Mathf.Clamp(percent, .01f, 100f) / 100f);

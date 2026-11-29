@@ -108,7 +108,10 @@ namespace Kiva.Lobby
         {
             input.alpha = covered ? 0 : 1;
             input.interactable = input.blocksRaycasts = !covered;
+            OnCoveredChanged(covered);
         }
+
+        protected virtual void OnCoveredChanged(bool covered) { }
 
         protected virtual void LateUpdate()
         {

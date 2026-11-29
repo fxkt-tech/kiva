@@ -63,21 +63,27 @@ namespace Kiva.Portals
             for (int i = 0; i < 2; i++) windows[i].Draw(eye, windows[1 - i].transform, Paired);
         }
 
-        // Keep visual recoil on the eye's side of an open aperture. The physical eye controls transit.
-        public Vector3 LimitEyeOffset(Vector3 eye, Vector3 offset, bool physics)
+        // An open aperture has no solid centre for a sphere cast to hit. The camera arm
+        // ends on this side until the player's physical crossing moves the whole rig.
+        public float LimitCameraArm(Vector3 anchor, Vector3 offset, float radius, bool physics)
         {
-            if (!Paired) return offset;
+            if (!Paired) return 1;
+            float limit = 1;
             for (int i = 0; i < 2; i++)
             {
                 var pose = slots[i].Pose(physics);
-                var local = Quaternion.Inverse(pose.rotation) * (eye - pose.position);
-                if (Mathf.Abs(local.z) > .13f || new Vector2(local.x, local.y).magnitude > Radius + .13f) continue;
-                float along = Vector3.Dot(offset, pose.forward);
-                if (Mathf.Abs(local.z) < .001f) offset -= pose.forward * along;
-                else if (along * local.z < 0 && Mathf.Abs(along) > .9f * Mathf.Abs(local.z))
-                    offset -= pose.forward * (along + .9f * local.z);
+                var inverse = Quaternion.Inverse(pose.rotation);
+                var local = inverse * (anchor - pose.position);
+                var arm = inverse * offset;
+                float side = local.z < 0 ? -1 : 1;
+                float approach = -arm.z * side;
+                if (approach <= .001f || approach + radius < Mathf.Abs(local.z)) continue;
+                float near = Mathf.Max(0, Mathf.Abs(local.z) - radius) / approach;
+                var at = local + near * arm;
+                float reach = Radius + radius;
+                if (at.x * at.x + at.y * at.y <= reach * reach) limit = Mathf.Min(limit, near);
             }
-            return offset;
+            return limit;
         }
 
         public bool Crossing(Vector3 eye, Vector3 velocity, out Vector3 mapped, out Quaternion turn, out Vector3 mappedVelocity, bool physics = false)
