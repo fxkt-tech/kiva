@@ -23,6 +23,7 @@ namespace Kiva.Lobby
         readonly List<Vector3> hullCorners = new List<Vector3>();
         Vector3 feet;
         Vector3 portraitCenter;
+        VermilionModel portraitModel;
         GameObject animatedModel;
         Transform[] joints;
         (Vector3 position, Quaternion rotation, Vector3 scale)[] restPose;
@@ -67,8 +68,8 @@ namespace Kiva.Lobby
             bool hasMesh = false;
             if (replacement)
             {
-                var model = new VermilionModel(Instantiate(replacement, assembly), layer);
-                animatedModel = model.Root.gameObject;
+                portraitModel = new VermilionModel(Instantiate(replacement, assembly), layer);
+                animatedModel = portraitModel.Root.gameObject;
                 joints = animatedModel.GetComponentsInChildren<Transform>();
                 restPose = new (Vector3, Quaternion, Vector3)[joints.Length];
                 for (int i = 0; i < joints.Length; i++)
@@ -159,9 +160,18 @@ namespace Kiva.Lobby
             var data = view.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = data.renderShadows = false;
             data.volumeLayerMask = 0;
-            LightPart(new Vector3(-2, 2.8f, -3), Color.white, 12, radius);
-            LightPart(new Vector3(2.5f, .6f, -1.5f), new Color(.80f, .89f, 1), 5, radius);
-            LightPart(new Vector3(1, 2, 2), new Color(1, .88f, .72f), 9, radius);
+            if (portraitModel != null)
+            {
+                LightPart(new Vector3(-1.4f, 1.25f, -2.5f), new Color(1, .95f, .89f), 9, radius);
+                LightPart(new Vector3(2.1f, .75f, -2), new Color(.89f, .94f, 1), 4, radius);
+                LightPart(new Vector3(1.1f, 1.35f, 1.65f), new Color(1, .82f, .61f), 10, radius);
+            }
+            else
+            {
+                LightPart(new Vector3(-2, 2.8f, -3), Color.white, 12, radius);
+                LightPart(new Vector3(2.5f, .6f, -1.5f), new Color(.80f, .89f, 1), 5, radius);
+                LightPart(new Vector3(1, 2, 2), new Color(1, .88f, .72f), 9, radius);
+            }
             angles = initialAngles;
             // Only the camera being drawn should see its own geometry and lights.
             studio.SetActive(false);
@@ -280,6 +290,7 @@ namespace Kiva.Lobby
             try
             {
                 SamplePose();
+                portraitModel?.UpdateFaceLighting();
                 RenderPipeline.SubmitRenderRequest(view, new UniversalRenderPipeline.SingleCameraRequest { destination = target });
             }
             finally

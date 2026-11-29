@@ -32,7 +32,9 @@ namespace Kiva.Player
         {
             stride = strideWeight = runWeight = airborneTime = landing = 0;
             motion?.Reset();
-            if (model != null) model.PoseMovement(0, 0, 0, Vector3.zero, true, false, 0);
+            if (model == null) return;
+            model.PoseMovement(0, 0, 0, Vector3.zero, true, false, 0);
+            model.UpdateFaceLighting();
         }
 
         public void BeginJump(float speed) => motion?.BeginJump(speed > WorkshopMotor.WalkSpeed + .5f);
@@ -57,6 +59,7 @@ namespace Kiva.Player
                 if (!motion.Sample())
                     model.PoseMovement(stride, strideWeight, runWeight, transform.InverseTransformDirection(velocity), grounded, flying, landing);
                 motion.Blend();
+                model.UpdateFaceLighting();
                 return;
             }
             stride += dt * step * 14;
@@ -83,13 +86,20 @@ namespace Kiva.Player
         public Transform Root { get; }
         readonly Bone leftArm, rightArm, leftLeg, rightLeg;
         readonly Bone leftKnee, rightKnee, leftElbow, rightElbow;
+        static readonly int HeadForward = Shader.PropertyToID("_EmberHeadForward");
+        static readonly int HeadRight = Shader.PropertyToID("_EmberHeadRight");
+        readonly SkinnedMeshRenderer[] skins;
+        readonly Transform head;
+        readonly Vector3 headForward, headRight;
+        readonly MaterialPropertyBlock faceLighting = new MaterialPropertyBlock();
 
         public static GameObject Load() => Resources.Load<GameObject>("Vermilion/Model");
 
         public VermilionModel(GameObject instance, int layer)
         {
             Root = instance.transform;
-            foreach (var renderer in instance.GetComponentsInChildren<SkinnedMeshRenderer>())
+            skins = instance.GetComponentsInChildren<SkinnedMeshRenderer>();
+            foreach (var renderer in skins)
             {
                 renderer.gameObject.layer = layer;
                 renderer.updateWhenOffscreen = true;
@@ -98,6 +108,7 @@ namespace Kiva.Player
             {
                 switch (bone.name)
                 {
+                    case "頭": head = bone; break;
                     case "腕.L": leftArm = new Bone(bone); break;
                     case "腕.R": rightArm = new Bone(bone); break;
                     case "ひじ.L": leftElbow = new Bone(bone); break;
@@ -108,7 +119,27 @@ namespace Kiva.Player
                     case "ひざD.R": rightKnee = new Bone(bone); break;
                 }
             }
+            if (head)
+            {
+                headForward = head.InverseTransformDirection(Root.forward);
+                headRight = head.InverseTransformDirection(Root.right);
+            }
             Pose(0, true);
+            UpdateFaceLighting();
+        }
+
+        public void UpdateFaceLighting()
+        {
+            if (!head) return;
+            var forward = head.TransformDirection(headForward);
+            var right = head.TransformDirection(headRight);
+            foreach (var skin in skins)
+            {
+                skin.GetPropertyBlock(faceLighting);
+                faceLighting.SetVector(HeadForward, forward);
+                faceLighting.SetVector(HeadRight, right);
+                skin.SetPropertyBlock(faceLighting);
+            }
         }
 
         public void Pose(float stride, bool grounded)
