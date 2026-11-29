@@ -32,6 +32,8 @@ namespace Kiva.Core
         int displayRequest;
         internal bool DisplayChanging { get; private set; }
         static GameSettings current, defaults;
+        // Raised by Apply so systems such as audio pick up new values without GameSettings knowing them.
+        public static event Action<GameSettings> Applied;
         public static GameSettings Current => current ??= Load();
         public static GameSettings Defaults => defaults ??= new GameSettings().Normalised();
         static string SavePath => Path.Combine(Application.persistentDataPath, "settings.json");
@@ -78,10 +80,16 @@ namespace Kiva.Core
 
         public void Apply()
         {
-            if (AudioManager.Instance)
-                AudioManager.Instance.ApplyVolumes(this);
             QualitySettings.vSyncCount = vSync ? 1 : 0;
             Application.targetFrameRate = frameCap > 0 ? frameCap : -1;
+            Applied?.Invoke(this);
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            current = defaults = null;
+            Applied = null;
         }
 
         static Vector2Int DefaultResolution(int desktopWidth, int desktopHeight)

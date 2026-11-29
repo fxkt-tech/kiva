@@ -3,9 +3,12 @@ using UnityEngine;
 using UnityEngine.UI;
 using Kiva.Core;
 using Kiva.UI;
+using Kiva.Workshop;
 
 namespace Kiva.Lobby
 {
+    // The lobby's root screen. Level selection and settings open above it on UIManager's stack,
+    // so cancel reaches them first.
     public sealed class LobbyUI : SceneUI
     {
         [SerializeField] Button mode;
@@ -18,9 +21,9 @@ namespace Kiva.Lobby
         LobbyLevelSelection selection;
         SettingsPanel settings;
         bool choosing;
-        Action<int> play;
+        Action<LevelDefinition> play;
 
-        public void Bind(Action<int> onPlay)
+        public void Bind(Action<LevelDefinition> onPlay)
         {
             play = onPlay;
             NightUi.BindClick(mode, OpenLevels);
@@ -34,7 +37,7 @@ namespace Kiva.Lobby
             music.interactable = audio.TrackCount > 0;
             music.onValueChanged.AddListener(index =>
             {
-                audio.Click();
+                UiFeedback.Click();
                 audio.SelectLobbyTrack(index);
             });
             NightUi.Focus(mode);
@@ -46,20 +49,15 @@ namespace Kiva.Lobby
             if (!selection)
             {
                 selection = Instantiate(selectionPrefab, transform, false);
-                selection.Bind(Back, PlayLevel);
+                selection.Bind(CloseLevels, PlayLevel);
             }
             ShowHome(false);
             choosing = true;
             selection.Show(true, (RectTransform)mode.transform);
         }
 
-        public override void Back()
+        void CloseLevels()
         {
-            if (settings && settings.isActiveAndEnabled)
-            {
-                settings.Back();
-                return;
-            }
             if (!choosing) return;
             choosing = false;
             selection.Show(false, (RectTransform)mode.transform, () =>
@@ -68,6 +66,9 @@ namespace Kiva.Lobby
                 NightUi.Focus(mode);
             });
         }
+
+        // Nothing sits below the lobby home, so cancel there does nothing.
+        public override void Back() => CloseLevels();
 
         void OpenSettings()
         {
@@ -88,9 +89,9 @@ namespace Kiva.Lobby
             modeRail.SetActive(visible);
         }
 
-        void PlayLevel(int sceneIndex)
+        void PlayLevel(LevelDefinition level)
         {
-            if (isActiveAndEnabled && choosing) play(sceneIndex);
+            if (isActiveAndEnabled && choosing) play(level);
         }
     }
 }

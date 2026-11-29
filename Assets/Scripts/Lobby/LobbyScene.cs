@@ -1,6 +1,6 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using Kiva.Core;
+using Kiva.Workshop;
 
 namespace Kiva.Lobby
 {
@@ -14,12 +14,10 @@ namespace Kiva.Lobby
             UIManager.Instance.Show<LobbyUI>(this, ui => ui.Bind(Play));
         }
 
-        void Play(int sceneIndex)
+        void Play(LevelDefinition level)
         {
-            if (!enabled) return;
-            enabled = false;
-            UIManager.Instance.Release(gameObject.scene);
-            SceneManager.LoadSceneAsync(sceneIndex);
+            if (!enabled || !level) return;
+            if (UIManager.Instance.LoadScene(level.Scene)) enabled = false;
         }
     }
 }

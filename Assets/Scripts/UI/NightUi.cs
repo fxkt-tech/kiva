@@ -70,7 +70,7 @@ namespace Kiva.UI
         {
             button.onClick.AddListener(() =>
             {
-                AudioManager.Instance.Click();
+                UiFeedback.Click();
                 action();
             });
         }

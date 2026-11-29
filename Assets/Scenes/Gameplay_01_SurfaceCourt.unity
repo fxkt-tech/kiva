@@ -150,6 +150,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Gameplay
   level: {fileID: 1025040631}
   layout: {fileID: 1634810953}
+  lobby:
+    guid: 83267eee740d84b4895568668306190c
+    path: Assets/Scenes/Lobby.unity
 --- !u!4 &427315972
 Transform:
   m_ObjectHideFlags: 0

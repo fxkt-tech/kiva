@@ -1,5 +1,5 @@
+using System.Collections;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using Kiva.Core;
 using Kiva.UI;
 
@@ -7,38 +7,60 @@ namespace Kiva.Workshop
 {
     public sealed class GameplayScene : MonoBehaviour
     {
+        const float CelebrationSeconds = 2.4f;
+
         [SerializeField] FerryPuzzle level;
         [SerializeField] WorkshopLayout layout;
+        [Tooltip("返回大厅时加载的场景。")]
+        [SerializeField] SceneReference lobby = new SceneReference();
+        BattleUI battle;
+        bool completing;
+
+        public SceneReference Lobby => lobby;
 
         void Awake() => level.gameObject.SetActive(false);
 
         void Start()
         {
             GameSettings.Current.Apply();
-            UIManager.Instance.Show<BattleUI>(this, Begin);
+            UIManager.Instance.Show<BattleUI>(this, Begin, _ => ReturnToLobby());
         }
 
         void Begin(BattleUI ui)
         {
+            battle = ui;
             ui.Bind(TogglePause, ReturnToLobby, layout.Definition.title);
             level.gameObject.SetActive(true);
-            level.Build(ui.Hud, layout, ReturnToLobby, ui.SetPaused);
+            level.Build(ui.Hud, layout, Complete, ui.SetPaused);
             level.Begin();
             AudioManager.Instance.PlayGameplay();
         }
 
         public void TogglePause()
         {
-            if (enabled && level.isActiveAndEnabled) level.TogglePause();
+            if (enabled && !completing && level.isActiveAndEnabled) level.TogglePause();
         }
 
+        void Complete()
+        {
+            if (!enabled || completing) return;
+            completing = true;
+            StartCoroutine(Celebrate());
+        }
+
+        IEnumerator Celebrate()
+        {
+            GameInput.SetGameplayEnabled(false);
+            if (battle) battle.ShowCompleted(layout.Definition.title);
+            yield return new WaitForSecondsRealtime(CelebrationSeconds);
+            ReturnToLobby();
+        }
+
+        // The level stays visible while the screen fades; unloading the scene ends its session.
         void ReturnToLobby()
         {
             if (!enabled) return;
-            enabled = false;
-            UIManager.Instance.Release(gameObject.scene);
-            level.gameObject.SetActive(false);
-            SceneManager.LoadSceneAsync("Lobby");
+            if (UIManager.Instance.LoadScene(lobby)) enabled = false;
         }
     }
 }

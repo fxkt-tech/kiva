@@ -1,31 +1,36 @@
 using System;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Kiva.UI;
+using Kiva.Workshop;
 
 namespace Kiva.Lobby
 {
     [RequireComponent(typeof(Button), typeof(CanvasGroup), typeof(LobbyPlaqueFocus))]
     public sealed class LobbyLevelCard : MonoBehaviour
     {
-        [Tooltip("构建列表中的场景路径，例如 Assets/Scenes/Gameplay_01_SurfaceCourt.unity")]
-        [SerializeField] string scenePath;
-        [SerializeField] Texture cover;
+        [Tooltip("留空表示待开放。关卡的场景必须在构建列表里启用。")]
+        [SerializeField] LevelDefinition level;
         [SerializeField] RawImage preview;
         [SerializeField] Text title;
 
-        public Button Bind(Action<int> play)
+        public LevelDefinition Level => level;
+
+        public Button Bind(Action<LevelDefinition> play)
         {
-            int sceneIndex = string.IsNullOrEmpty(scenePath) ? -1 : SceneUtility.GetBuildIndexByScenePath(scenePath);
-            bool available = sceneIndex >= 0;
+            bool available = level && level.Scene.BuildIndex >= 0;
             var button = GetComponent<Button>();
             button.interactable = available;
             GetComponent<LobbyPlaqueFocus>().enabled = available;
             GetComponent<CanvasGroup>().alpha = available ? 1f : .64f;
+            var cover = level ? level.Cover : null;
             preview.texture = cover;
             preview.enabled = cover;
-            if (available) NightUi.BindClick(button, () => play(sceneIndex));
+            if (available)
+            {
+                title.text = level.Title;
+                NightUi.BindClick(button, () => play(level));
+            }
             else title.text = "待开放";
             return button;
         }

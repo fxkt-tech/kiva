@@ -46,6 +46,16 @@ namespace Kiva.Core
             outgoing = CreateSource(musicGroup, true);
             ui = CreateSource(uiGroup, false);
             ui.ignoreListenerPause = true;
+            GameSettings.Applied += ApplyVolumes;
+            UiFeedback.Clicked += Click;
+        }
+
+        void OnDestroy()
+        {
+            if (Instance != this) return;
+            GameSettings.Applied -= ApplyVolumes;
+            UiFeedback.Clicked -= Click;
+            Instance = null;
         }
 
         AudioSource CreateSource(AudioMixerGroup group, bool loop)

@@ -25,7 +25,6 @@ namespace Kiva.Workshop
         PlacementAim aim;
         WorkshopGear gear;
         bool paused, checkpoint, finished;
-        float previousTimeScale;
         Action finish;
         Action<bool> pauseChanged;
 
@@ -46,6 +45,8 @@ namespace Kiva.Workshop
             checkpoint = false;
             finished = false;
             RenderQuality.SetMainLightShadowResolution(GameSettings.Current.shadowResolution);
+            paused = false;
+            PauseService.BeginSession();
             Pause(false);
             placement.Portals.Prepare(motor.Eyes);
             Restart();
@@ -73,22 +74,14 @@ namespace Kiva.Workshop
         public void Resume() => Pause(false);
         public void TogglePause() => Pause(!paused);
 
-        // Pausing opens the settings sheet; the owner shows and hides it through pauseChanged.
+        // PauseService handles time, audio, cursor and input. Pausing also opens the settings
+        // sheet; the owner shows and hides it through pauseChanged.
         void Pause(bool value)
         {
             bool changed = value != paused;
-            if (value && !paused)
-            {
-                previousTimeScale = Time.timeScale;
-                Time.timeScale = 0;
-            }
-            if (!value && paused)
-                Time.timeScale = previousTimeScale;
             paused = value;
-            AudioListener.pause = value;
+            PauseService.SetPaused(value);
             motor.StopInput();
-            Cursor.lockState = value ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = value;
             if (value)
                 preview.gameObject.SetActive(false);
             hud.Hint("", 0);
@@ -102,14 +95,8 @@ namespace Kiva.Workshop
 
         void OnDisable()
         {
-            AudioListener.pause = false;
-            if (paused)
-            {
-                Time.timeScale = previousTimeScale;
-                paused = false;
-            }
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            paused = false;
+            if (PauseService.InSession) PauseService.EndSession();
         }
 
         void Select(int i)

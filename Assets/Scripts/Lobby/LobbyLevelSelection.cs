@@ -3,11 +3,13 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using Kiva.Core;
 using Kiva.UI;
+using Kiva.Workshop;
 
 namespace Kiva.Lobby
 {
-    public sealed class LobbyLevelSelection : MonoBehaviour
+    public sealed class LobbyLevelSelection : MonoBehaviour, IScreen
     {
         [SerializeField] Button back;
         [SerializeField] RectTransform panel;
@@ -15,11 +17,18 @@ namespace Kiva.Lobby
         Vector2 restPosition;
         float progress;
         Button initialFocus;
+        Action close;
 
-        public void Bind(Action close, Action<int> play)
+        // Open while visible, including the closing animation, so cancel cannot fall through to the lobby.
+        public bool IsOpen => this && isActiveAndEnabled;
+
+        public void Back() => close?.Invoke();
+
+        public void Bind(Action onClose, Action<LevelDefinition> play)
         {
+            close = onClose;
             restPosition = panel.anchoredPosition;
-            NightUi.BindClick(back, close);
+            NightUi.BindClick(back, onClose);
             var above = back;
             foreach (var card in GetComponentsInChildren<LobbyLevelCard>(true))
             {
@@ -40,8 +49,17 @@ namespace Kiva.Lobby
             gameObject.SetActive(true);
             StopAllCoroutines();
             fade.interactable = fade.blocksRaycasts = open;
-            if (open) NightUi.Focus(initialFocus ? initialFocus : back);
+            if (open)
+            {
+                NightUi.Focus(initialFocus ? initialFocus : back);
+                if (UIManager.Instance) UIManager.Instance.Push(this);
+            }
             StartCoroutine(Reveal(open, origin, closed));
+        }
+
+        void OnDisable()
+        {
+            if (UIManager.Instance) UIManager.Instance.Remove(this);
         }
 
         void LateUpdate()
@@ -67,6 +85,7 @@ namespace Kiva.Lobby
             } while (progress != target);
             if (!open)
             {
+                if (UIManager.Instance) UIManager.Instance.Remove(this);
                 gameObject.SetActive(false);
                 closed?.Invoke();
             }

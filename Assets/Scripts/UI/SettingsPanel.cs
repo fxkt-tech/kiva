@@ -10,7 +10,7 @@ using static Kiva.UI.NightUi;
 
 namespace Kiva.UI
 {
-    public sealed class SettingsPanel : MonoBehaviour
+    public sealed class SettingsPanel : MonoBehaviour, IScreen
     {
         const float PageWidth = 558, PageHeight = 568, Inset = 24, Width = PageWidth - 2 * Inset;
         const float RowHeight = 77, ViewTop = 133, ViewHeight = 350, FooterY = 501;
@@ -88,7 +88,11 @@ namespace Kiva.UI
             sheet.interactable = sheet.blocksRaycasts = true;
             Draw();
             StartCoroutine(Animate(true));
+            if (UIManager.Instance) UIManager.Instance.Push(this);
         }
+
+        // Stays open through the closing animation; Back ignores repeats while it plays.
+        public bool IsOpen => this && isActiveAndEnabled;
 
         IEnumerator Animate(bool opening)
         {
@@ -506,6 +510,7 @@ namespace Kiva.UI
 
         void OnDisable()
         {
+            if (UIManager.Instance) UIManager.Instance.Remove(this);
             if (pending)
             {
                 before.Restore();

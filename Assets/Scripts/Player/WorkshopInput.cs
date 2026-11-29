@@ -9,36 +9,44 @@ namespace Kiva.Player
     [Serializable]
     public struct WorkshopInput
     {
+        // Mouse counts are scaled to degrees; a full stick turns this many degrees per second.
+        const float MouseDegreesPerCount = .22f, StickDegreesPerSecond = 160f;
+        static readonly string[] ToolActions = { "Tool1", "Tool2", "Tool3" };
+
         public Vector2 movement, turn;
         public bool spacePressed, ascendHeld, jetpackPressed, boostPressed, boostHeld;
         public bool primary, secondary, retry, restart;
         public int selectMask, cycle;
 
+        // False while gameplay input is off (menus, pause, level complete) or no device is attached.
         public static bool Read(out WorkshopInput input)
         {
             input = default;
-            var keys = Keyboard.current;
-            var mouse = Mouse.current;
-            if (keys == null || mouse == null) return false;
+            if (!GameInput.GameplayEnabled) return false;
+            if (Keyboard.current == null && Mouse.current == null && Gamepad.current == null) return false;
             var options = GameSettings.Current;
-            input.turn = mouse.delta.ReadValue() * (.22f * options.sensitivity);
+            var look = GameInput.Action("Look").ReadValue<Vector2>() * MouseDegreesPerCount
+                + GameInput.Action("LookStick").ReadValue<Vector2>() * (StickDegreesPerSecond * Time.unscaledDeltaTime);
+            input.turn = look * options.sensitivity;
             if (!options.invertY) input.turn.y = -input.turn.y;
-            static float Axis(bool negative, bool positive) => (positive ? 1 : 0) - (negative ? 1 : 0);
-            input.movement = Vector2.ClampMagnitude(new Vector2(
-                Axis(keys.aKey.isPressed || keys.leftArrowKey.isPressed, keys.dKey.isPressed || keys.rightArrowKey.isPressed),
-                Axis(keys.sKey.isPressed || keys.downArrowKey.isPressed, keys.wKey.isPressed || keys.upArrowKey.isPressed)), 1);
-            input.spacePressed = keys.spaceKey.wasPressedThisFrame;
-            input.ascendHeld = keys.spaceKey.isPressed;
-            input.jetpackPressed = keys.eKey.wasPressedThisFrame;
-            input.boostPressed = keys.shiftKey.wasPressedThisFrame;
-            input.boostHeld = keys.shiftKey.isPressed;
-            for (int i = 0; i < 3; i++) if (keys[Key.Digit1 + i].wasPressedThisFrame) input.selectMask |= 1 << i;
-            float scroll = mouse.scroll.ReadValue().y;
+            input.movement = Vector2.ClampMagnitude(GameInput.Action("Move").ReadValue<Vector2>(), 1);
+            var jump = GameInput.Action("Jump");
+            input.spacePressed = jump.WasPressedThisFrame();
+            input.ascendHeld = jump.IsPressed();
+            input.jetpackPressed = GameInput.Action("Jetpack").WasPressedThisFrame();
+            var boost = GameInput.Action("Boost");
+            input.boostPressed = boost.WasPressedThisFrame();
+            input.boostHeld = boost.IsPressed();
+            for (int i = 0; i < ToolActions.Length; i++)
+                if (GameInput.Action(ToolActions[i]).WasPressedThisFrame()) input.selectMask |= 1 << i;
+            float scroll = GameInput.Action("CycleScroll").ReadValue<float>();
             input.cycle = scroll == 0 ? 0 : scroll > 0 ? -1 : 1;
-            input.primary = mouse.leftButton.wasPressedThisFrame;
-            input.secondary = mouse.rightButton.wasPressedThisFrame;
-            input.retry = keys.rKey.wasPressedThisFrame;
-            input.restart = keys.tKey.wasPressedThisFrame;
+            if (GameInput.Action("CyclePrevious").WasPressedThisFrame()) input.cycle = -1;
+            if (GameInput.Action("CycleNext").WasPressedThisFrame()) input.cycle = 1;
+            input.primary = GameInput.Action("Primary").WasPressedThisFrame();
+            input.secondary = GameInput.Action("Secondary").WasPressedThisFrame();
+            input.retry = GameInput.Action("Retry").WasPressedThisFrame();
+            input.restart = GameInput.Action("Restart").WasPressedThisFrame();
             return true;
         }
     }
