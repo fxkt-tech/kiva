@@ -9,6 +9,7 @@ namespace Kiva.Player
     public sealed class WorkshopMotor : MonoBehaviour
     {
         public const float BirdScale = .68f, HalfHeight = .60f * BirdScale;
+        public const float GroundSpeed = 4.8f, JumpHeight = .9f, GroundAcceleration = 27f;
         const float EyeOffset = .90f * BirdScale - HalfHeight;
         public Camera Eyes { get; private set; }
         public Rigidbody Body { get; private set; }
@@ -137,18 +138,18 @@ namespace Kiva.Player
                 // A capsule rides higher above a slope. Drive along its support plane
                 // so climbing a ramp does not count as launching into the air.
                 var along = Vector3.ProjectOnPlane(velocity, normal);
-                var target = Vector3.ProjectOnPlane(walk, normal).normalized * (walk.magnitude * 4.8f);
-                velocity += Vector3.MoveTowards(along, target, 27 * Time.fixedDeltaTime) - along;
+                var target = Vector3.ProjectOnPlane(walk, normal).normalized * (walk.magnitude * GroundSpeed);
+                velocity += Vector3.MoveTowards(along, target, GroundAcceleration * Time.fixedDeltaTime) - along;
                 if (jump)
                 {
-                    velocity.y = Mathf.Sqrt(2 * .9f * Mathf.Abs(Physics.gravity.y));
+                    velocity.y = Mathf.Sqrt(2 * JumpHeight * Mathf.Abs(Physics.gravity.y));
                     steerJump = true;
                 }
             }
             else if (steerJump && movement.sqrMagnitude > .01f)
             {
                 var horizontal = new Vector3(velocity.x, 0, velocity.z);
-                velocity += Vector3.MoveTowards(horizontal, walk * 4.8f, 12 * Time.fixedDeltaTime) - horizontal;
+                velocity += Vector3.MoveTowards(horizontal, walk * GroundSpeed, 12 * Time.fixedDeltaTime) - horizontal;
             }
             return velocity;
         }

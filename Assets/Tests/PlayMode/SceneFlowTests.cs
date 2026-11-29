@@ -36,6 +36,9 @@ namespace Kiva.Tests
 
         static T Find<T>() where T : Object => Object.FindAnyObjectByType<T>(FindObjectsInactive.Exclude);
 
+        static string[] Breadcrumb(Component page) => page.GetComponentsInChildren<RectTransform>()
+            .Single(r => r.name == "面包屑").GetComponentsInChildren<Text>().Select(t => t.text).ToArray();
+
         static IEnumerator OpenLobby()
         {
             if (SceneManager.GetActiveScene().name != "Lobby") SceneManager.LoadScene("Lobby");
@@ -128,6 +131,7 @@ namespace Kiva.Tests
             yield return Until(() => Find<SettingsPanel>(), "大厅设置");
             var settings = Find<SettingsPanel>();
             Button FindButton(string name) => settings.GetComponentsInChildren<Button>().First(b => b.name == name);
+            Assert.That(Breadcrumb(settings), Is.EqualTo(new[] { "设置" }));
 
             var quit = FindButton("退出");
             quit.onClick.Invoke();
@@ -230,6 +234,65 @@ namespace Kiva.Tests
         }
 
         [UnityTest]
+        public IEnumerator ModuleDetailsReturnToTheSameCardAndLobbyEntry()
+        {
+            yield return OpenLobby();
+            var lobby = Find<LobbyUI>();
+            var entry = lobby.GetComponentsInChildren<Button>().Single(b => b.name == "模块");
+            entry.onClick.Invoke();
+            var list = Find<LobbyModulePage>();
+            Assert.That(UIManager.Instance.IsTop(list), Is.True);
+            Assert.That(Breadcrumb(list), Is.EqualTo(new[] { "模块" }));
+            var card = list.GetComponentsInChildren<Button>().Single(b => b.name == "火箭背包");
+            Assert.That(card.GetComponent<RawImage>().texture, Is.Not.Null);
+            card.onClick.Invoke();
+            yield return Until(() => Find<ModuleModelView>()?.GetComponent<RawImage>().texture is RenderTexture, "模块模型");
+            var detail = Find<ModuleModelView>().GetComponentInParent<LobbyModulePage>();
+            Assert.That(Breadcrumb(detail), Is.EqualTo(new[] { "模块", "/", "火箭背包" }));
+            detail.GetComponentsInChildren<Button>().Single(b => b.name == "前往模块").onClick.Invoke();
+            Assert.That(UIManager.Instance.IsTop(list), Is.True);
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(card.gameObject));
+            Assert.That(UIManager.Instance.Cancel(), Is.True);
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(entry.gameObject));
+            yield return null;
+            Assert.That(Find<ModuleModelView>(), Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator MechOverviewShowsProfileAndHullWithoutEquipment()
+        {
+            yield return OpenLobby();
+            var lobby = Find<LobbyUI>();
+            var entry = lobby.GetComponentsInChildren<Button>().Single(b => b.name == "机型");
+            entry.onClick.Invoke();
+            var overview = Find<LobbyMechPage>();
+            Assert.That(Breadcrumb(overview), Is.EqualTo(new[] { "机型", "/", "朱雀" }));
+            var view = overview.GetComponentInChildren<ModuleModelView>();
+            yield return Until(() => view.GetComponent<RawImage>().texture is RenderTexture, "朱雀预览");
+            view.OnDrag(new PointerEventData(EventSystem.current) { delta = Vector2.right * 175 });
+            yield return null;
+            var texture = view.GetComponent<RawImage>().texture;
+            var mech = (MechDefinition)typeof(LobbyUI).GetField("currentMech", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(lobby);
+            var labels = overview.GetComponentsInChildren<Text>();
+            Assert.That(labels.Any(t => t.text == "已装模块" || t.text == "火箭背包"), Is.False);
+            CollectionAssert.AreEquivalent(mech.SkillRanks.Take(4).Select(rank => "RANK " + rank),
+                labels.Where(t => t.text.StartsWith("RANK ")).Select(t => t.text));
+            Assert.That(labels.Any(t => t.text == "LEVEL/ " + mech.Level), Is.True);
+            var marks = overview.GetComponentsInChildren<RawImage>().Where(i => i.name == "Crest").ToArray();
+            Assert.That(marks.Length, Is.GreaterThan(0));
+            Assert.That(marks.All(i => i.texture && i.texture.width >= 1024), Is.True);
+            Assert.That(mech.HullMeshes().Any(r => mech.Mounts.Any(m => r.transform.IsChildOf(m.Visual))), Is.False);
+            var buttons = overview.GetComponentsInChildren<Button>();
+            buttons.Single(b => b.name == "能力值").onClick.Invoke();
+            Assert.That(labels.Any(t => t.text.Contains("力量　" + mech.Strength)), Is.True);
+            Assert.That(view.GetComponent<RawImage>().texture, Is.SameAs(texture));
+            UIManager.Instance.Cancel();
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(entry.gameObject));
+            yield return null;
+            Assert.That(Find<ModuleModelView>(), Is.Null);
+        }
+
+        [UnityTest]
         public IEnumerator CancelInTheLobbyClosesTheTopmostScreenFirst()
         {
             yield return OpenLobby();
@@ -240,6 +303,7 @@ namespace Kiva.Tests
 
             var page = Find<LobbyLevelSelection>();
             var cards = page.GetComponentsInChildren<LobbyLevelCard>();
+            Assert.That(Breadcrumb(page), Is.EqualTo(new[] { "关卡选择" }));
             var first = cards[0].GetComponent<Button>();
             var second = cards[1].GetComponent<Button>();
             var pageRect = (RectTransform)page.transform;

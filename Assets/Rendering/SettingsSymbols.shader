@@ -147,8 +147,30 @@ Shader "Kiva/UI/Settings Symbols"
                 float2 pixel = max(fwidth(i.uv), .00001);
                 float coverage;
                 fixed4 c = i.color;
-                if (part == 0) coverage = 1; // untextured row highlights and hatching
-                else if (part == 1 || part == 2 || part == 11 || part == 15 || part == 16 || part == 17)
+                if (part == 19) coverage = pow(saturate(1 - dot(2*uv-1, 2*uv-1)), 2);
+                else if (part == 20) // Folded yellow field at the outer edge of the mech profile.
+                {
+                    float left = max(.12, 1.03 - 1.92 * uv.y);
+                    float bottom = min(1, 1.14 - .48 * uv.x);
+                    coverage = smoothstep(-pixel.x, max(pixel.x, .024 * saturate(1-2*uv.y)), uv.x-left)
+                        * smoothstep(-pixel.y,.012,bottom-uv.y);
+                }
+                else if (part == 21) // Square-screen tint behind the serial number and level.
+                {
+                    float2 cell = 1 - abs(frac(uv / (pixel * 6)) * 2 - 1);
+                    coverage = smoothstep(.16,.42,min(cell.x,cell.y));
+                }
+                else if (part == 22) // Unclosed outer ring, raised rim and inset face of each skill.
+                {
+                    float2 q = (uv-.5)*2;
+                    float r = length(q), aa = max(pixel.x,pixel.y)*2;
+                    float dial = 1-smoothstep(.80-aa,.80+aa,r);
+                    float rim = (1-smoothstep(aa,2*aa,abs(r-.945)-.016)) * step(q.y,.72);
+                    c.rgb = lerp(c.rgb * lerp(.75,1.18,1-uv.y), float3(1,1,1), rim);
+                    coverage = max(dial,rim);
+                }
+                else if (part == 0) coverage = 1; // untextured row highlights and hatching
+                else if (part == 1 || part == 2 || part == 11 || part == 15 || part == 16 || part == 17 || part == 18)
                 {
                     float2 extent = .5 / pixel;
                     float radius = min(extent.x, extent.y);
@@ -167,6 +189,19 @@ Shader "Kiva/UI/Settings Symbols"
                         float aspect = (extent.x / extent.y) * (_MainTex_TexelSize.w / _MainTex_TexelSize.z);
                         float2 crop = min(float2(aspect, 1/aspect), 1);
                         c *= tex2D(_MainTex, (uv-.5)*crop+.5);
+                    }
+                    if (part == 18) // Square module card, with a transparent model portrait above the caption.
+                    {
+                        radius = min(radius, 4 / max(fwidth(i.localPosition.x), .00001));
+                        float2 portrait = (uv - float2(.5,.59)) / .87 + .5;
+                        fixed4 model = tex2D(_MainTex, saturate(portrait));
+                        float contour = uv.y * 10 + 1.2*sin(uv.x*4+uv.y*2) + .25*sin(uv.x*11);
+                        float etch = 1 - smoothstep(.012, .012 + fwidth(contour), abs(frac(contour)-.5));
+                        float3 face = lerp(float3(.012,.014,.017), float3(.030,.034,.039), uv.y) + etch*.005;
+                        face = lerp(face, model.rgb, model.a);
+                        face *= lerp(.46, 1, smoothstep(.03,.30,uv.y));
+                        face = lerp(float3(.87,.43,.19), face, smoothstep(.022,.022+pixel.y,uv.y));
+                        c.rgb *= face;
                     }
                     float2 q = edge*extent - (extent-radius);
                     float pixelDistance = length(max(q,0)) + min(max(q.x,q.y),0) - radius;

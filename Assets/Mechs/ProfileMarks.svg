@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <!-- Four by four atlas. Each pictogram has a 64-unit viewport. -->
+  <g fill="#fff" id="crest">
+    <path opacity=".55" d="M2 2h60v60H2z" fill="#434343"/>
+    <path d="m4 4 14 9-7 2zM60 4 46 13l7 2zM5 60l8-13 3 7zm54 0-8-13-3 7z"/>
+    <path fill="#727272" stroke="#fff" stroke-width="2.2" d="m32 5 10 6 11 1-2 32-19 15-19-15-2-32 11-1z"/>
+    <path fill="#fff" d="m32 9 10 6 7 1-2 25-15 13-15-13-2-25 7-1z"/>
+    <path fill="#777" d="m32 13 2 1v22l6-3V16l5 2-2 20-11 10-11-10-2-20 5-2v17l6 3V14z"/>
+  </g>
+  <g transform="translate(64 0)">
+    <rect x="3" y="3" width="58" height="58" rx="6" fill="#fa6040"/>
+    <path fill="#fff" d="m36 8-9 16 8 11-4 10-5-6 2-6-8-9-3 8 4 8-2 5 9 12 12-11-1-7 5-6-12-13z"/>
+  </g>
+  <g transform="translate(128 0)">
+    <path fill="#858585" d="m30 5 13-4v24l19 12v14L43 40 31 48 13 59 1 52l20-14 9-12z"/>
+    <path fill="#fff" d="m31 10 12-8v21l-12 9zm-4 25L8 49 1 44l19-13zm6-2 10-6 18 12v12z"/>
+    <path fill="#c5c5c5" d="m20 17 9-6v17l-9 4zm-9 34 16-12 8 5-16 11zm32-25 10 6 7-4-17-11z"/>
+  </g>
+  <g transform="translate(192 0)" fill="none" stroke="#fff" stroke-width="1.5">
+    <path d="m2 12 30 20 30-20-6 12-18 13 13 14 4 9-23-18-24 18 5-12 13-12L8 24z"/>
+  </g>
+  <g transform="translate(0 64)">
+    <path fill="#fff" d="M11 10h7v17h-7zm9-3h7v20h-7zm10 0h7v20h-7zm10 3h7v17h-7zm-27 20h23v6H22v4h17V23h9v20L38 55H23L11 44z"/>
+    <path fill="#626262" d="M13 30h21v3H13zm10 25h15l9-9v4l-8 8H25z"/>
+  </g>
+  <g transform="translate(64 64)" fill="#505050">
+    <path d="M5 10h21l-6 7H5zm0 11h13l-5 7H5zm0 14h12l5 7H5zm0 12h19l7 7H5zM39 7l18 8-15 17 15 16-15 9-22-24z"/>
+  </g>
+  <g transform="translate(128 64)" fill="#505050">
+    <path d="m10 10 22 5 22-5v35l-22 6-22-6zM5 15h3v34l22 6v3L5 52zm51 0h3v37l-24 6v-3l21-6z"/>
+    <path fill="#bbb" d="m32 21 11 9-11 9-11-9z"/><path d="m32 25 6 5-6 5-6-5z"/>
+  </g>
+  <g transform="translate(192 64)">
+    <path fill="#fff" d="m18 7 11-2v49l-9-2-4-7-6-1-3-8 4-7-1-10zM34 6l12 2 8 10-1 10 5 8-4 8-7 2-4 7-9 2z"/>
+    <path fill="none" stroke="#646464" stroke-width="3" d="M9 31h11l6-7m29 8H43l-8 6m-14 3 7-6"/>
+  </g>
+  <g transform="translate(0 128)">
+    <path fill="#fff" d="M48 16H28l5-6-24 19 12 9h17l-8-7H18l15-11H19l5-4zM18 47h18l-6 8 24-20-12-9h-9l9 9h3l-15 12z"/>
+  </g>
+  <g transform="translate(64 128)">
+    <path fill="#fff" d="M4 14h22l5 18-3 11zm35 0h21L35 43l-3-8z"/>
+    <path fill="#ef512d" d="M10 33h14l8 12 8-12h14L32 59z"/>
+    <path fill="#fff" d="m23 31 9 5 9-5-9 12z"/>
+  </g>
+  <g transform="translate(128 128)" fill="#fff">
+    <path d="m32 6 11 19h-7l-4-6-5 7h-7zM18 29l13 22H5zm27-1 14 23H33z"/>
+    <path fill="#636363" d="m18 38 4 7h-8zm27-1 5 8h-9z"/>
+  </g>
+  <g transform="translate(192 128)" fill="none" stroke="#fff" stroke-width="4">
+    <path d="M13 46c-10-13-3-30 11-35 16-6 31 7 29 21-2 15-16 23-28 17-11-5-13-19-5-27 8-8 19-7 24 1 6 9 1 19-8 20-8 1-14-6-11-13 3-6 10-7 14-2"/>
+  </g>
+  <g transform="translate(0 192)" fill="#fff">
+    <path d="M22 9h13v14H22zM8 23h14v13H8zm27 0h15v13H35zM22 36h13v16H22z"/>
+  </g>
+  <g transform="translate(64 192)" fill="#fff">
+    <path d="m11 8 13 5 24 25-8 8L15 21zm40 0 4 12-27 26-8-8zM9 48l10-10 7 7-11 10zm29-2 7-7 10 11-5 5z"/>
+  </g>
+  <g transform="translate(128 192)">
+    <path fill="#fff" d="M12 9h40v27L32 56 12 36z"/><path fill="#555" d="M18 16v17l15 15 9-9z"/>
+  </g>
+  <g transform="translate(192 192)" fill="#fff">
+    <path fill="none" stroke="#fff" stroke-width="6" d="M21 30V20a11 11 0 0 1 22 0v10"/>
+    <rect x="13" y="27" width="38" height="29" rx="3"/>
+  </g>
+</svg>

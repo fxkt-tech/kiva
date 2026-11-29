@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f19cd8665c7d467999e1e1ee924e66bc, type: 3}
+  m_Name: Jetpack
+  m_EditorClassIdentifier: Kiva.Runtime::Kiva.Lobby.ModuleDefinition
+  title: 火箭背包
+  category: 飞行模块
+  description: 点火跃升后可在空中悬停，沿操纵方向加速或垂直爬升。空中熄火后可再次点火。
+  cover: {fileID: 2800000, guid: 6a331dea6f2a43e9ab1d2c5d2c2c69d3, type: 3}
+  modelParts:
+  - {fileID: 2773539695699007114, guid: 1fb7b367350ad9e439912eabb6c0ea88, type: 3}
+  viewAngles: {x: 32, y: 10}
+  controls:
+  - label: E
+    value: 点火或熄火
+  - label: Shift
+    value: 点按沿操纵方向冲刺，按住持续加速
+  - label: 空格
+    value: 向下喷气。点按向上冲刺，按住持续爬升
+  specifications:
+  - label: 点火上升速度
+    value: 7.2 米/秒
+  - label: 持续推进目标速度
+    value: 15 米/秒

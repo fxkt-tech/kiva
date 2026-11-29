@@ -46,12 +46,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AudioManager
   lobbyTracks:
+  - title: "\u534F\u8BAE\u6D41"
+    clip: {fileID: 8300000, guid: 7815ea2b141744a6b2434d64bc3192de, type: 3}
   - title: "\u8BC0\u522B\u4E66 \xB7 \u9093\u579A"
     clip: {fileID: 8300000, guid: 397c7b87fb64dab4a96a3edf16dcaef4, type: 3}
   - title: "\u665A\u706F"
     clip: {fileID: 8300000, guid: 8da0b6f081e3f9942ba2d2c1d5ed28c6, type: 3}
   gameplayMusic: {fileID: 8300000, guid: c667e43a83bc4ed4a9124013dfba5852, type: 3}
-  buttonClick: {fileID: 8300000, guid: 08bf4cfa1dd15da4ab744f66509bc7f4, type: 3}
+  buttonClick: {fileID: 8300000, guid: e8b7d705c6774a44a25a8b5a80869c64, type: 3}
   musicGroup: {fileID: -5150068750627116061, guid: fc4f11ceffed3d34196eb05b96107eb4, type: 2}
   uiGroup: {fileID: 7089061088762791231, guid: fc4f11ceffed3d34196eb05b96107eb4, type: 2}
 --- !u!81 &810001

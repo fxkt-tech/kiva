@@ -7,11 +7,19 @@ namespace Kiva.UI
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class SettingsGraphic : MaskableGraphic
     {
-        // UV tile 15 belongs to the level-cover RawImage.
+        // UV tiles 15 and 18 belong to the level and module card RawImages.
         public enum Part { Background, Row, Pill, Screen, Speaker, Controls, Interface, Close, Reset, Arrow, Mark, Plaque, Exit, Play, Power,
-            DialogSurface = 16, DialogEdge }
+            DialogSurface = 16, DialogEdge, GroundShadow = 19, ProfileRibbon, ProfileGrid, SkillDial }
         public Part part;
         [SerializeField] bool hideBackgroundStripe;
+        [SerializeField] float gridOriginY = -22;
+        internal void UseGridBackground()
+        {
+            part = Part.Background;
+            hideBackgroundStripe = true;
+            gridOriginY = 0;
+            SetAllDirty();
+        }
         static Material symbols;
         public override Material defaultMaterial => part == Part.Background ? base.defaultMaterial :
             (symbols ? symbols : symbols = Resources.Load<Material>("NightUi/SettingsSymbols"));
@@ -79,13 +87,13 @@ namespace Kiva.UI
             float w = bounds.width, h = bounds.height;
             Quad(0, 0, w, 0, w, h, 0, h, new Color32(185, 186, 183, 255), new Color32(222, 222, 217, 255));
             // Use the same pitch on both axes even when the canvas is ultrawide.
-            const float cell = 120, originX = 18, originY = -22;
+            const float cell = 120, originX = 18;
             float pixel = 1f / canvas.scaleFactor;
             var grid = new Color32(38, 42, 42, 35);
             var cross = new Color32(38, 42, 42, 19);
             for (float x = originX; x < w; x += cell)
                 GridLine(x, 0, x, h, .95f, pixel, grid);
-            for (float y = originY; y < h; y += cell)
+            for (float y = gridOriginY; y < h; y += cell)
             {
                 if (y > 0) GridLine(0, y, w, y, .95f, pixel, grid);
                 for (float x = originX - cell; x < w; x += cell)

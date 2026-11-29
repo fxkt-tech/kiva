@@ -13,6 +13,7 @@ namespace Kiva.Lobby
     {
         [SerializeField] Button back;
         [SerializeField] CanvasGroup fade;
+        [SerializeField] RectTransform content;
         Button initialFocus;
         Action close;
 
@@ -24,6 +25,7 @@ namespace Kiva.Lobby
         public void Bind(Action onClose, Action<LevelDefinition> play)
         {
             close = onClose;
+            PageBreadcrumb.Draw(content, 0, 52, "关卡选择");
             NightUi.BindClick(back, onClose);
             Button previous = null;
             foreach (var card in GetComponentsInChildren<LobbyLevelCard>(true))

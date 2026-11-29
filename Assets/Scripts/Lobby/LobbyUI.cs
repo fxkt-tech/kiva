@@ -18,6 +18,11 @@ namespace Kiva.Lobby
         [SerializeField] Button gear;
         [SerializeField] Dropdown music;
         [SerializeField] SettingsPanel settingsPrefab;
+        [SerializeField] Button modules;
+        [SerializeField] Button mechs;
+        [SerializeField] MechDefinition currentMech;
+        [SerializeField] Texture2D lobbyGlyphs;
+        [SerializeField] ModuleDefinition[] moduleCatalog;
         LobbyLevelSelection selection;
         SettingsPanel settings;
         bool choosing;
@@ -28,6 +33,8 @@ namespace Kiva.Lobby
             play = onPlay;
             NightUi.BindClick(mode, OpenLevels);
             NightUi.BindClick(gear, OpenSettings);
+            NightUi.BindClick(modules, OpenModules);
+            NightUi.BindClick(mechs, OpenMech);
             var audio = AudioManager.Instance;
             music.ClearOptions();
             for (int i = 0; i < audio.TrackCount; i++)
@@ -80,6 +87,28 @@ namespace Kiva.Lobby
                 settings.Close();
                 ShowHome(true);
                 NightUi.Focus(gear);
+            });
+        }
+
+        void OpenModules()
+        {
+            if (!home.interactable) return;
+            ShowHome(false);
+            LobbyModulePage.OpenList(transform, moduleCatalog, lobbyGlyphs, () =>
+            {
+                ShowHome(true);
+                NightUi.Focus(modules);
+            });
+        }
+
+        void OpenMech()
+        {
+            if (!home.interactable || !currentMech) return;
+            ShowHome(false);
+            LobbyMechPage.Open(transform, currentMech, lobbyGlyphs, () =>
+            {
+                ShowHome(true);
+                NightUi.Focus(mechs);
             });
         }
 

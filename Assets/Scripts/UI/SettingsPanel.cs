@@ -92,7 +92,6 @@ namespace Kiva.UI
                     if (y > 0) y += 8;
                     Panel(rows, "分组标记", 0, y + 8, 5, 17, Ink);
                     Label(rows, section, 15, y, 180, 33, 17, Ink, Body).fontStyle = FontStyle.Bold;
-                    Panel(rows, "分组线", 118, y + 18, Width - 118, 1, new Color32(44, 46, 44, 54));
                     y += 36;
                     previousSection = section;
                 }
@@ -129,11 +128,10 @@ namespace Kiva.UI
 
         void Header(RectTransform content)
         {
-            Graphic(content, "设置标记", SettingsGraphic.Part.Mark, Inset - 3, 18, 31, 31, Ink);
-            Label(content, "设置", Inset + 33, 14, 140, 40, 23, Ink, Body).fontStyle = FontStyle.Bold;
             const float tabW = 84, tabH = 53;
             var tabs = new Selectable[Categories.Length + 1];
             float x = (PageWidth - tabW * Categories.Length) * .5f;
+            PageBreadcrumb.Draw(content, Inset, PageWidth - x + 16, "设置");
             for (int i = 0; i < Categories.Length; i++)
             {
                 string tab = Categories[i];
@@ -162,7 +160,8 @@ namespace Kiva.UI
         void Footer(RectTransform content)
         {
             var footer = Place(content, "设置操作", Inset, FooterY, Width, 51);
-            Panel(footer, "分隔线", 0, -7, Width, 1, new Color32(44, 46, 44, 90));
+            if (category != "画面")
+                Panel(footer, "分隔线", 0, -7, Width, 1, new Color32(44, 46, 44, 90));
             var reset = FooterButton(footer, 0, ResetLabel, SettingsGraphic.Part.Reset, PlaqueWhite, ResetCategory);
             if (leave == null)
             {
