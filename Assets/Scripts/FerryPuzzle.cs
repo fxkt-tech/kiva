@@ -1,7 +1,5 @@
 using System;
 using UnityEngine;
-using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 
 public sealed class FerryPuzzle : MonoBehaviour
 {
@@ -41,8 +39,7 @@ public sealed class FerryPuzzle : MonoBehaviour
     {
         checkpoint=false;
         finished=false;
-        if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipeline)
-            pipeline.mainLightShadowmapResolution = GameSettings.Current.shadowResolution;
+        RenderQuality.SetMainLightShadowResolution(GameSettings.Current.shadowResolution);
         Pause(false);
         placement.Portals.Prepare(motor.Eyes);
         Restart();
