@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-public sealed class Gameplay : MonoBehaviour
+public sealed class GameplayScene : MonoBehaviour
 {
     [SerializeField] FerryPuzzle level;
     [SerializeField] WorkshopLayout layout;
@@ -34,6 +34,6 @@ public sealed class Gameplay : MonoBehaviour
         enabled = false;
         UIManager.Instance.Release(gameObject.scene);
         level.gameObject.SetActive(false);
-        SceneManager.LoadSceneAsync(nameof(Lobby));
+        SceneManager.LoadSceneAsync("Lobby");
     }
 }

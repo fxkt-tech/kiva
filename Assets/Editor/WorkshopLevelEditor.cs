@@ -6,7 +6,7 @@ public sealed class WorkshopLevelEditor : Editor
 {
     public override void OnInspectorGUI(){
         var path=AssetDatabase.GetAssetPath(target);
-        if(path.StartsWith("Assets/GeneratedLevels/",System.StringComparison.Ordinal) && path.EndsWith("/Level.asset",System.StringComparison.Ordinal)){
+        if(path.StartsWith("Assets/Levels/Generated/",System.StringComparison.Ordinal) && path.EndsWith("/Level.asset",System.StringComparison.Ordinal)){
             var report=AssetDatabase.LoadAssetAtPath<WorkshopGenerationReport>(path.Substring(0,path.Length-"Level.asset".Length)+"Editor/Report.asset");
             if(report && GUILayout.Button("查看验证报告和回放"))Selection.activeObject=report;
         }

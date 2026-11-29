@@ -15,7 +15,7 @@ public static class WorkshopLevelGenerator
     const string Menu="纸坊/关卡生成器/";
     const string State="WorkshopGenerator.job";
     const string Result="WorkshopGenerator.lastReport";
-    const string Output="Assets/GeneratedLevels";
+    const string Output="Assets/Levels/Generated";
     const int MaxCandidates=8, MaxSteps=480;
     const float MinMargin=.20f, MinRunUp=.50f;
     enum Phase { Solution, ReplaySolution, Search, ReplayCounter, Perturb, Done, Watch, WatchCounter, Play, ComposeView, VerifyView, WatchOriginal, SkillSample }
@@ -750,7 +750,7 @@ public static class WorkshopLevelGenerator
 
     static void Export()
     {
-        if(!AssetDatabase.IsValidFolder(Output))AssetDatabase.CreateFolder("Assets","GeneratedLevels");
+        if(!AssetDatabase.IsValidFolder(Output))AssetDatabase.CreateFolder("Assets/Levels","Generated");
         string name=$"{(Configured?"Course":"PushBounce")}-{job.seed}-{job.id.Substring(0,8)}";
         string folder=AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder(Output,name));
         if(string.IsNullOrEmpty(folder))throw new IOException("无法创建生成结果目录。");

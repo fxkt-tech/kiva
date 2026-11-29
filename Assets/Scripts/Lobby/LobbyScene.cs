@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-public sealed class Lobby : MonoBehaviour
+public sealed class LobbyScene : MonoBehaviour
 {
     void Start()
     {
