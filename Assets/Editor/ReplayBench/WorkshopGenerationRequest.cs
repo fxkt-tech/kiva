@@ -39,7 +39,7 @@ namespace Kiva.EditorTools
         public string sequence;
         public WorkshopAction[] actions;
         public static readonly string[] Names = { "步行", "跳过断口", "风扇推活动砖", "踩弹弹菇起跳", "火箭背包飞行", "借风扇跨越断口", "穿过传送门", "从活动砖顶弹起" };
-        static readonly string[] Patterns ={
+        static readonly string[] Patterns = {
             "(?:步行|行走|走路|走到(?:目标|出口))",
             "(?:起跳|跳跃|跳过(?:断口|缺口|沟)|助跑跳跃)",
             "(?:(?:安装|放置|用|使用)?风扇)?(?:把活动砖推|推(?:动)?(?:活动|纸)?砖)(?:到(?:止挡|断口|尽头))?",

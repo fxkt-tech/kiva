@@ -177,8 +177,12 @@ namespace Kiva.Player
             var rotation = Quaternion.FromToRotation(Vector3.forward, washSurface.TransformDirection(washNormal));
             float width = Mathf.Lerp(.32f, 2.1f, 1 - (1 - age) * (1 - age));
             washProperties.SetFloat(WashOpacity, washStrength * (1 - age) * Mathf.Clamp01(age * 11));
-            var draw = new RenderParams(washMaterial) { matProps = washProperties,
-                shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = false };
+            var draw = new RenderParams(washMaterial)
+            {
+                matProps = washProperties,
+                shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off,
+                receiveShadows = false
+            };
             Graphics.RenderMesh(draw, washQuad, 0, Matrix4x4.TRS(point, rotation, Vector3.one * width));
         }
     }

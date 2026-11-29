@@ -5,9 +5,9 @@ namespace Kiva.Workshop
 {
     public sealed class WorkshopGeometry
     {
-        readonly List<Rigidbody> bodies=new List<Rigidbody>();
-        readonly List<Pose> origins=new List<Pose>();
-        public IReadOnlyList<Rigidbody> Bodies=>bodies;
+        readonly List<Rigidbody> bodies = new List<Rigidbody>();
+        readonly List<Pose> origins = new List<Pose>();
+        public IReadOnlyList<Rigidbody> Bodies => bodies;
 
         public WorkshopGeometry(WorkshopLayout layout)
         {
@@ -48,11 +48,12 @@ namespace Kiva.Workshop
 
         public void ResetBricks()
         {
-            for(int i=0;i<bodies.Count;i++){
-                var body=bodies[i];
-                body.position=body.transform.parent.TransformPoint(origins[i].position);
-                body.rotation=body.transform.parent.rotation * origins[i].rotation;
-                body.linearVelocity=body.angularVelocity=Vector3.zero;
+            for (int i = 0; i < bodies.Count; i++)
+            {
+                var body = bodies[i];
+                body.position = body.transform.parent.TransformPoint(origins[i].position);
+                body.rotation = body.transform.parent.rotation * origins[i].rotation;
+                body.linearVelocity = body.angularVelocity = Vector3.zero;
                 body.WakeUp();
             }
         }

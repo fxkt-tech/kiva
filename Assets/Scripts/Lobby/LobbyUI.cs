@@ -32,7 +32,8 @@ namespace Kiva.Lobby
             music.SetValueWithoutNotify(audio.SelectedTrack);
             music.RefreshShownValue();
             music.interactable = audio.TrackCount > 0;
-            music.onValueChanged.AddListener(index => {
+            music.onValueChanged.AddListener(index =>
+            {
                 audio.Click();
                 audio.SelectLobbyTrack(index);
             });

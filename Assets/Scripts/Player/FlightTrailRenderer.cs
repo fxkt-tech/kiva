@@ -67,7 +67,7 @@ namespace Kiva.Player
                 desc.clearBuffer = false;
                 var destination = graph.CreateTexture(desc);
                 var blit = new RenderGraphUtils.BlitMaterialParameters(source, destination, material, 0)
-                    { propertyBlock = properties };
+                { propertyBlock = properties };
                 graph.AddBlitPass(blit, passName: "Flight trail");
                 using (var lines = graph.AddRasterRenderPass<LinePassData>("Flight speed lines", out var data))
                 {

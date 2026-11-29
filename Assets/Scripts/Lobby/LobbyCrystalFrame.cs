@@ -58,10 +58,14 @@ namespace Kiva.Lobby
 
         static Vector2 Corner(Rect r, float cut, int i) => i switch
         {
-            0 => new Vector2(r.xMin + cut, r.yMax), 1 => new Vector2(r.xMax - cut, r.yMax),
-            2 => new Vector2(r.xMax, r.yMax - cut), 3 => new Vector2(r.xMax, r.yMin + cut),
-            4 => new Vector2(r.xMax - cut, r.yMin), 5 => new Vector2(r.xMin + cut, r.yMin),
-            6 => new Vector2(r.xMin, r.yMin + cut), _ => new Vector2(r.xMin, r.yMax - cut)
+            0 => new Vector2(r.xMin + cut, r.yMax),
+            1 => new Vector2(r.xMax - cut, r.yMax),
+            2 => new Vector2(r.xMax, r.yMax - cut),
+            3 => new Vector2(r.xMax, r.yMin + cut),
+            4 => new Vector2(r.xMax - cut, r.yMin),
+            5 => new Vector2(r.xMin + cut, r.yMin),
+            6 => new Vector2(r.xMin, r.yMin + cut),
+            _ => new Vector2(r.xMin, r.yMax - cut)
         };
     }
 }
