@@ -25,6 +25,10 @@ public sealed class WorkshopMotor : MonoBehaviour
     [SerializeField] GameObject gun;
     WorkshopPortals portals;
     PlayerAudio movementAudio;
+    FlightView flightView;
+    Vector3 previousVelocity;
+    bool wasBoosting;
+    float nextImpact, nextScrape;
 
     public void Bind(WorkshopPortals pair)
     {
@@ -33,6 +37,7 @@ public sealed class WorkshopMotor : MonoBehaviour
         Body = GetComponent<Rigidbody>();
         footRadius = GetComponent<CapsuleCollider>().radius;
         Eyes = GetComponentInChildren<Camera>(true);
+        if (!Eyes.TryGetComponent(out flightView)) flightView = Eyes.gameObject.AddComponent<FlightView>();
         AudioManager.Instance.FollowView(Eyes.transform);
         Eyes.GetUniversalAdditionalCameraData().requiresColorTexture = true;
     }
@@ -50,6 +55,10 @@ public sealed class WorkshopMotor : MonoBehaviour
         Yaw=heading;pitch=tilt;roll=0;
         exitTick=double.NegativeInfinity;
         Grounded=steerJump=false;
+        flightView.Clear();
+        previousVelocity=Vector3.zero;
+        wasBoosting=false;
+        nextImpact=nextScrape=Time.time+.08f;
         movementAudio.ResetMovement();
         jetpack.ShutDown();
         StopInput();
@@ -63,7 +72,6 @@ public sealed class WorkshopMotor : MonoBehaviour
     {
         Yaw+=input.turn.x;
         pitch=Mathf.Clamp(pitch+input.turn.y,-89,89);
-        Eyes.fieldOfView=GameSettings.Current.fieldOfView;
         roll=Mathf.MoveTowards(roll,0,240*Time.deltaTime);
         movement=input.movement;
         if(jetpack.isActiveAndEnabled)jetpack.InputFrame(input,Quaternion.Euler(pitch,Yaw,roll));
@@ -74,6 +82,7 @@ public sealed class WorkshopMotor : MonoBehaviour
     public void Step()
     {
         var velocity=Body.linearVelocity;
+        previousVelocity=velocity;
         const float groundMargin=.085f, minGroundNormalY=.62f;
         float reach=HalfHeight+groundMargin+footRadius*(1f/minGroundNormalY-1f);
         Grounded=Physics.Raycast(Body.position,Vector3.down,out var ground,reach,~0,QueryTriggerInteraction.Ignore)
@@ -82,13 +91,18 @@ public sealed class WorkshopMotor : MonoBehaviour
         var walk=Quaternion.Euler(0,Yaw,0)*new Vector3(movement.x,0,movement.y);
         if(jetpack.Powered){
             steerJump=false;
-            movementAudio.ResetMovement();
-            velocity=jetpack.Fly(velocity,Quaternion.Euler(pitch,Yaw,roll),movement,walk);
+            movementAudio.ResetStride();
+            var look=Quaternion.Euler(pitch,Yaw,roll);
+            var before=velocity;
+            velocity=jetpack.Fly(velocity,look,movement,walk,out var kick);
+            if(kick!=Vector3.zero)flightView.Launch(kick,look);
+            else if(wasBoosting && !jetpack.Boosting)flightView.Brake(before-velocity,before.magnitude);
             Body.AddForce(-Physics.gravity,ForceMode.Acceleration);
         }else{
-            movementAudio.Sample(Body.position, velocity.y, ground, Grounded, movement.sqrMagnitude > .001f, Grounded && jump);
+            movementAudio.Sample(Body.position, ground, Grounded, movement.sqrMagnitude > .001f, Grounded && jump);
             velocity=WalkOrJump(velocity,walk,ground.normal);
         }
+        wasBoosting=jetpack.Boosting;
         jump=false;
         Body.linearVelocity=velocity;
         CrossPortal(velocity);
@@ -115,11 +129,13 @@ public sealed class WorkshopMotor : MonoBehaviour
     {
         CrossedThisStep=portals.Crossing(Body.position+Vector3.up*EyeOffset,velocity,out var point,out var turn,out var after,out float overshoot,true);
         if(!CrossedThisStep)return;
-        movementAudio.ResetMovement();
+        movementAudio.ResetStride();
         EntryCenter=Body.position-velocity*overshoot;
         exitStart=point-Vector3.up*EyeOffset;
         ExitCenter=exitStart-after*overshoot;
         exitTick=Time.fixedTimeAsDouble;
+        flightView.CrossPortal(turn);
+        previousVelocity=after+turn*(previousVelocity-velocity);
         Body.position=exitStart;Body.linearVelocity=after;
         steerJump=false;
         var rotated=turn*Quaternion.Euler(pitch,Yaw,roll);
@@ -139,12 +155,75 @@ public sealed class WorkshopMotor : MonoBehaviour
             center=Vector3.Lerp(exitStart,Body.position,(float)((Time.timeAsDouble-exitTick)/Time.fixedDeltaTime));
         var eye=center+Vector3.up*EyeOffset;
         var look=Quaternion.Euler(pitch,Yaw,roll);
-        if(portals.Crossing(eye,Body.linearVelocity,out var mapped,out var turn,out _,physics)){eye=mapped;look=turn*look;}
+        var offset=flightView.Offset;
+        look*=Quaternion.AngleAxis(flightView.Bank,Vector3.forward);
+        flightView.ProjectTrail(look);
+        if(portals.Crossing(eye,Body.linearVelocity,out var mapped,out var turn,out _,physics)){
+            eye=mapped;look=turn*look;offset=turn*offset;
+        }
+        if(offset.sqrMagnitude>.000001f){
+            offset=portals.LimitEyeOffset(eye,offset,physics);
+            float distance=offset.magnitude;
+            if(distance>.001f && Physics.SphereCast(eye,.075f,offset/distance,out var hit,distance,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                offset*=Mathf.Clamp01((hit.distance-.004f)/distance);
+            eye+=offset;
+        }
+        Eyes.fieldOfView=GameSettings.Current.fieldOfView+flightView.Fov;
         Eyes.transform.SetPositionAndRotation(eye,look);
     }
 
     public void Pose(){
-        Look();bird.Pose(Body.linearVelocity,Yaw,Grounded,Time.deltaTime);
-        jetpack.Pose();
+        float dt=Time.timeScale==0?0:Time.deltaTime;
+        var velocity=Body.linearVelocity;
+        float speed=velocity.magnitude;
+        movementAudio.Air(Grounded?0:speed,dt);
+        float interpolation=(float)((Time.timeAsDouble-Time.fixedTimeAsDouble)/Time.fixedDeltaTime);
+        flightView.Advance(previousVelocity,velocity,interpolation,dt);
+        Look();bird.Pose(velocity,Yaw,Grounded,dt);
+        jetpack.Pose(dt);
+    }
+
+    void OnCollisionEnter(Collision collision) => Contact(collision);
+    void OnCollisionStay(Collision collision) => Contact(collision);
+
+    void Contact(Collision collision)
+    {
+        if (!Eyes || CrossedThisStep || collision.contactCount == 0) return;
+        float now = Time.fixedTime;
+        if (now < nextImpact && now < nextScrape) return;
+        var relative = collision.relativeVelocity;
+        if (relative.sqrMagnitude < 1.4f * 1.4f) return;
+
+        // A glancing hit can be very fast along the wall and gentle into it.
+        float hardest = 0, slide = 0;
+        ContactPoint hit = default, brush = default;
+        for (int i = 0; i < collision.contactCount; i++)
+        {
+            var contact = collision.GetContact(i);
+            // On this receiver relativeVelocity is the other body relative to the player.
+            float into = Vector3.Dot(relative, contact.normal);
+            if (into > hardest) { hardest = into; hit = contact; }
+            if (Mathf.Abs(contact.normal.y) > .55f) continue;
+            float along = Vector3.ProjectOnPlane(relative, contact.normal).magnitude;
+            if (along > slide) { slide = along; brush = contact; }
+        }
+        bool floor = hit.normal.y >= .62f;
+        if (now >= nextImpact && hardest >= (floor ? 1.4f : 3.5f))
+        {
+            float strength = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(2, 13, hardest));
+            float side = Vector3.Dot(hit.normal, Eyes.transform.right);
+            movementAudio.Impact(hit, floor, hardest);
+            flightView.Impact(hit.normal, side, strength);
+            nextImpact = now + .16f;
+            nextScrape = Mathf.Max(nextScrape, now + .14f);
+        }
+        else if (now >= nextScrape && slide >= 6)
+        {
+            float side = -Vector3.Dot(brush.normal, Eyes.transform.right);
+            movementAudio.Scrape(slide, side);
+            flightView.Scrape(brush.normal, side);
+            nextScrape = now + .70f;
+        }
     }
 }

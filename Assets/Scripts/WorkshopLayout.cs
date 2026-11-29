@@ -34,19 +34,36 @@ public sealed class WorkshopLayout : MonoBehaviour
             SetZone(exit, source.exitZone);
         }
         // Regions are an authoring shortcut. A later entry paints over the same cell.
-        var cells = new Dictionary<Vector3Int, BrickRegion>();
-        foreach (var region in source.fixedBricks)
+        var cells = new Dictionary<Vector3Int, int>();
+        for (int i = 0; i < source.fixedBricks.Length; i++)
+        {
+            var region = source.fixedBricks[i];
             foreach (var cell in new BoundsInt(region.start, region.size).allPositionsWithin)
-                cells[cell] = region;
+                cells[cell] = i;
+        }
 
         foreach (var entry in cells)
         {
-            var prefab = entry.Value.blockPrefab ? entry.Value.blockPrefab : fixedBlock;
-            var block = create(prefab.gameObject, transform).GetComponent<WorkshopBlock>();
             var cell = entry.Key;
-            block.name = $"{entry.Value.label} ({cell.x},{cell.y},{cell.z})";
-            block.transform.localPosition = ((Vector3)cell + Vector3.one * .5f) * PaperTerrain.Cell;
-            block.SetFaces(entry.Value.faces);
+            var region = source.fixedBricks[entry.Value];
+            int length = 1;
+            if (!region.blockPrefab && source.maxFixedBlockLength > 1)
+            {
+                // Split runs at chunk boundaries and wherever a later region painted over a cell.
+                int withinChunk = (cell.z - region.start.z) % source.maxFixedBlockLength;
+                if (withinChunk > 0 && cells.TryGetValue(cell - Vector3Int.forward, out int previous) && previous == entry.Value)
+                    continue;
+                while (length < source.maxFixedBlockLength - withinChunk &&
+                       cells.TryGetValue(cell + Vector3Int.forward * length, out int next) && next == entry.Value)
+                    length++;
+            }
+            var prefab = region.blockPrefab ? region.blockPrefab : fixedBlock;
+            var block = create(prefab.gameObject, transform).GetComponent<WorkshopBlock>();
+            block.name = $"{region.label} ({cell.x},{cell.y},{cell.z})";
+            var size = new Vector3(1, 1, length);
+            block.transform.localPosition = ((Vector3)cell + size * .5f) * PaperTerrain.Cell;
+            if (length > 1) block.transform.localScale = size;
+            block.SetFaces(region.faces);
         }
         foreach (var loose in source.physicalBricks)
         {

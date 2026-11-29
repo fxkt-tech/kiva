@@ -15,6 +15,7 @@ public sealed class GameSettings
     public bool customDisplay,windowed;
     public int width,height;
     public bool crosshair=true,hints=true;
+    public bool flightCamera=true;
     public float masterVolume=85, musicVolume=65, uiVolume=75, sfxVolume=85;
     public string lobbyTrack;
 
@@ -137,6 +138,8 @@ public sealed class GameSettings
             .Help("开启后，鼠标向前推视角向下，向后拉视角向上。"),
         SettingItem.Slider("画面","视野角",s=>s.fieldOfView,(s,v)=>s.fieldOfView=Mathf.RoundToInt(v),60,100,5,"0")
             .Help("视野的宽窄。数值大看得更广，但画面边缘会拉伸。"),
+        SettingItem.Toggle("画面","飞行镜头动效",s=>s.flightCamera,(s,v)=>s.flightCamera=v)
+            .Help("超过 6 米/秒后，视野逐渐拉宽，画面边缘出现拖影和速度线。制动和碰撞会带来镜头回弹。"),
         SettingItem.Slider("画面","门中门层数",s=>s.portalDepth,(s,v)=>s.portalDepth=Mathf.RoundToInt(v),0,4,1,"0")
             .Help("从一扇门里最多能连续看穿几层门。0 时门内只显示纸面，层数越高越耗性能。"),
         SettingItem.Toggle("画面","垂直同步",s=>s.vSync,(s,v)=>s.vSync=v)

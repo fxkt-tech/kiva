@@ -302,5 +302,11 @@ MonoBehaviour:
   boostAcceleration: 17
   boostSpeed: 15
   plumes: {fileID: 1710414187495621651}
+  washQuad: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
+  washMaterial: {fileID: 2100000, guid: 45a28ef754a14c9f9e0198ae632daf84, type: 2}
   engine: {fileID: 3899611896705993769}
   burst: {fileID: 8300000, guid: 21fd9f66399749b296a50578dc8d560e, type: 3}
+  ignition: {fileID: 8300000, guid: 091dc6d3aabd45268dad071e11183a32, type: 3}
+  lift: {fileID: 8300000, guid: 833d793df0b445639016ba2a71767c6b, type: 3}
+  cutoff: {fileID: 8300000, guid: 50ea1176c3744a2f866a24c296b1099e, type: 3}
+  afterburn: {fileID: 8300000, guid: 3167386a5dcd47568e5bf50278b06367, type: 3}

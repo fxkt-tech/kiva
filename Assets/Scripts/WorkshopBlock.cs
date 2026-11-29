@@ -24,15 +24,26 @@ public sealed class WorkshopBlock : MonoBehaviour
             };
     }
 
-    public void HideInternalFaces(Vector3Int cell, Dictionary<Vector3Int, BlockFaces> occupied)
+    public void HideInternalFaces(BoundsInt bounds, Dictionary<Vector3Int, BlockFaces> occupied)
     {
         for (int side = 0; side < surfaces.Length; side++)
         {
-            bool hidden = false;
-            if (occupied.TryGetValue(cell + PaperTerrain.Neighbour(side), out var neighbour))
+            int axis = side / 2;
+            var first = bounds.min;
+            var size = bounds.size;
+            if ((side & 1) != 0) first[axis] += size[axis] - 1;
+            size[axis] = 1;
+            var neighbours = new BoundsInt(first + PaperTerrain.Neighbour(side), size);
+            bool hidden = true;
+            foreach (var cell in neighbours.allPositionsWithin)
             {
-                var opposite = neighbour.At(side ^ 1);
-                hidden = !opposite.IsTransparent() || opposite == faces.At(side);
+                if (occupied.TryGetValue(cell, out var neighbour))
+                {
+                    var opposite = neighbour.At(side ^ 1);
+                    if (!opposite.IsTransparent() || opposite == faces.At(side)) continue;
+                }
+                hidden = false;
+                break;
             }
             surfaces[side].forceRenderingOff = hidden;
         }

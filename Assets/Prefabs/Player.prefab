@@ -3370,6 +3370,9 @@ MonoBehaviour:
   sfxGroup: {fileID: -8967521233556951541, guid: fc4f11ceffed3d34196eb05b96107eb4, type: 2}
   jump: {fileID: 8300000, guid: a7e39399b6cba82499354278532ca59c, type: 3}
   land: {fileID: 8300000, guid: 2c496cd1bba4fc542b1841309dbc9ce6, type: 3}
+  wind: {fileID: 8300000, guid: 4b57649068174d93865631442420c1de, type: 3}
+  scrape: {fileID: 8300000, guid: 0f2681cc63e944e79f055219ebb8d5a2, type: 3}
+  metalLanding: {fileID: 8300000, guid: 0427afb0d9fd42d289b5077de04d9ed3, type: 3}
   footsteps:
   - surface: 0
     clips:

@@ -234,6 +234,7 @@ GameObject:
   m_Component:
   - component: {fileID: 427315972}
   - component: {fileID: 427315971}
+  - component: {fileID: 427315973}
   m_Layer: 0
   m_Name: Gameplay
   m_TagString: Untagged
@@ -254,6 +255,19 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::Gameplay
   level: {fileID: 1025040631}
+  layout: {fileID: 1162900380}
+--- !u!114 &427315973
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 427315970}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6f2be09ce634be1ad3936279e47353f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ArenaLampShadows
   layout: {fileID: 1162900380}
 --- !u!4 &427315972
 Transform:

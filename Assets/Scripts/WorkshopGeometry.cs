@@ -10,7 +10,7 @@ public sealed class WorkshopGeometry
     public WorkshopGeometry(WorkshopLayout layout)
     {
         var fixedCells = new Dictionary<Vector3Int, BlockFaces>();
-        var unitBlocks = new Dictionary<Vector3Int, WorkshopBlock>();
+        var gridBlocks = new List<(WorkshopBlock block, BoundsInt bounds)>();
         foreach (var block in layout.GetComponentsInChildren<WorkshopBlock>())
         {
             var t = block.transform;
@@ -35,11 +35,12 @@ public sealed class WorkshopGeometry
                 block.BuildIndividualFaces(layout.transform);
                 continue;
             }
-            foreach (var cell in new BoundsInt(start, size).allPositionsWithin)
+            var bounds = new BoundsInt(start, size);
+            foreach (var cell in bounds.allPositionsWithin)
                 fixedCells[cell] = block.Faces;
-            if (size == Vector3Int.one) unitBlocks[start] = block;
+            if (size.x > 0 && size.y > 0 && size.z > 0) gridBlocks.Add((block, bounds));
         }
-        foreach (var entry in unitBlocks) entry.Value.HideInternalFaces(entry.Key, fixedCells);
+        foreach (var entry in gridBlocks) entry.block.HideInternalFaces(entry.bounds, fixedCells);
         PaperTerrain.BuildFaces(layout.transform, fixedCells, null, Vector3.zero);
     }
 

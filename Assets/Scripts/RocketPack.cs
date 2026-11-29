@@ -13,28 +13,58 @@ public sealed class RocketPack : MonoBehaviour
     [SerializeField, Min(.1f)] float boostSpeed = 15f;
     [Header("Exhaust")]
     [SerializeField] Transform plumes;
+    [SerializeField] Mesh washQuad;
+    [SerializeField] Material washMaterial;
     [SerializeField] AudioSource engine;
     [SerializeField] AudioClip burst;
+    [SerializeField] AudioClip ignition, lift, cutoff, afterburn;
 
     public bool Powered { get; private set; }
+    public bool Boosting => Powered && heldThrust != Thrust.Hover;
     public bool HighThrust => Powered && (igniting || heldThrust != Thrust.Hover || Time.time < flareUntil);
 
     bool igniting;
-    Thrust heldThrust;
+    Thrust heldThrust, queuedSound;
     Vector3 queuedImpulse;
-    float flareUntil;
+    AudioSource valve, burner;
+    float flareUntil, throttle, idleVolume;
+    Transform washSurface;
+    Vector3 washPoint, washNormal;
+    float washStart, washStrength;
+    MaterialPropertyBlock washProperties;
+    static readonly int WashOpacity = Shader.PropertyToID("_Opacity");
+
+    void Awake()
+    {
+        idleVolume = engine.volume;
+        valve = PlayerAudio.CreateVoice(gameObject, engine.outputAudioMixerGroup);
+        burner = PlayerAudio.CreateVoice(gameObject, engine.outputAudioMixerGroup, afterburn);
+        washProperties = new MaterialPropertyBlock();
+    }
 
     public void InputFrame(WorkshopInput input, Quaternion view)
     {
         if (input.jetpackPressed)
         {
-            if (Powered) ShutDown();
+            if (Powered)
+            {
+                ShutDown();
+                valve.PlayOneShot(cutoff, .96f);
+            }
             else Powered = igniting = true;
         }
         if (!Powered) return;
         heldThrust = input.ascendHeld ? Thrust.Up : input.boostHeld ? Thrust.Directional : Thrust.Hover;
-        if (input.spacePressed) queuedImpulse += Vector3.up * burstSpeed;
-        else if (input.boostPressed && !input.ascendHeld) queuedImpulse += BoostDirection(view, input.movement) * burstSpeed;
+        if (input.spacePressed)
+        {
+            queuedImpulse += Vector3.up * burstSpeed;
+            queuedSound = Thrust.Up;
+        }
+        else if (input.boostPressed && !input.ascendHeld)
+        {
+            queuedImpulse += BoostDirection(view, input.movement) * burstSpeed;
+            queuedSound = Thrust.Directional;
+        }
     }
 
     static Vector3 BoostDirection(Quaternion view, Vector2 axes)
@@ -44,7 +74,7 @@ public sealed class RocketPack : MonoBehaviour
 
     public void ClearControls()
     {
-        heldThrust = Thrust.Hover;
+        heldThrust = queuedSound = Thrust.Hover;
         queuedImpulse = Vector3.zero;
     }
 
@@ -52,24 +82,41 @@ public sealed class RocketPack : MonoBehaviour
     {
         Powered = igniting = false;
         ClearControls();
-        flareUntil = 0;
+        flareUntil = throttle = 0;
+        washSurface = null;
         engine.Stop();
+        if (burner) burner.Stop();
+        if (valve) valve.Stop();
         plumes.gameObject.SetActive(false);
     }
 
     void OnDisable() => ShutDown();
 
-    public Vector3 Fly(Vector3 velocity, Quaternion view, Vector2 axes, Vector3 walk)
+    public Vector3 Fly(Vector3 velocity, Quaternion view, Vector2 axes, Vector3 walk, out Vector3 viewKick)
     {
         float dt = Time.fixedDeltaTime;
+        viewKick = Vector3.zero;
+        if (igniting || queuedSound == Thrust.Up) StartDownwash();
         if (igniting)
         {
             velocity.y = Mathf.Max(velocity.y, ignitionSpeed);
+            engine.volume = idleVolume;
+            engine.pitch = 1;
             engine.Play();
+            burner.volume = 0;
+            burner.Play();
+            valve.Stop();
+            valve.PlayOneShot(ignition);
+            viewKick = Vector3.up;
+        }
+        if (queuedSound != Thrust.Hover)
+        {
+            bool up = queuedSound == Thrust.Up;
+            valve.PlayOneShot(up ? lift : burst, igniting ? .65f : 1f);
+            viewKick = queuedImpulse.normalized;
         }
         if (igniting || queuedImpulse != Vector3.zero)
         {
-            engine.PlayOneShot(burst);
             flareUntil = Time.time + .19f;
         }
 
@@ -86,17 +133,50 @@ public sealed class RocketPack : MonoBehaviour
             if (!igniting) velocity.y = Mathf.MoveTowards(velocity.y, 0, hoverBrake * dt);
         }
         igniting = false;
+        queuedSound = Thrust.Hover;
         queuedImpulse = Vector3.zero;
         return velocity;
     }
 
-    public void Pose()
+    public void Pose(float dt)
     {
+        DrawDownwash();
         if (!Powered) return;
         bool high = HighThrust;
         plumes.gameObject.SetActive(true);
         float length = (high ? 1f : .36f) * (1 + .045f * Mathf.Sin(Time.time * 51));
         plumes.localScale = new Vector3(1, length, 1);
-        engine.pitch = Mathf.MoveTowards(engine.pitch, high ? 1.19f : .87f, 3 * Time.deltaTime);
+        throttle = Mathf.MoveTowards(throttle, heldThrust != Thrust.Hover ? 1 : 0,
+            (heldThrust != Thrust.Hover ? 2.6f : 4.8f) * dt);
+        engine.volume = idleVolume * (1 - .66f * throttle);
+        engine.pitch = 1 + .14f * throttle;
+        burner.volume = .86f * throttle;
+        burner.pitch = .85f + .19f * throttle;
+    }
+
+    void StartDownwash()
+    {
+        const float reach = 1.45f;
+        if (!Physics.Raycast(plumes.position + Vector3.up * .1f, Vector3.down, out var hit,
+            reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return;
+        washSurface = hit.collider.transform;
+        washPoint = washSurface.InverseTransformPoint(hit.point + hit.normal * .018f);
+        washNormal = washSurface.InverseTransformDirection(hit.normal);
+        washStrength = 1 - Mathf.SmoothStep(0, 1, hit.distance / reach);
+        washStart = Time.fixedTime;
+    }
+
+    void DrawDownwash()
+    {
+        if (!washSurface) return;
+        float age = Mathf.Clamp01((Time.time - washStart) / .35f);
+        if (age >= 1) { washSurface = null; return; }
+        var point = washSurface.TransformPoint(washPoint);
+        var rotation = Quaternion.FromToRotation(Vector3.forward, washSurface.TransformDirection(washNormal));
+        float width = Mathf.Lerp(.32f, 2.1f, 1 - (1 - age) * (1 - age));
+        washProperties.SetFloat(WashOpacity, washStrength * (1 - age) * Mathf.Clamp01(age * 11));
+        var draw = new RenderParams(washMaterial) { matProps = washProperties,
+            shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = false };
+        Graphics.RenderMesh(draw, washQuad, 0, Matrix4x4.TRS(point, rotation, Vector3.one * width));
     }
 }

@@ -59,6 +59,22 @@ public sealed class WorkshopPortals
         for(int i=0;i<2;i++)windows[i].Draw(eye,windows[1-i].transform,Paired);
     }
 
+    // Keep visual recoil on the eye's side of an open aperture. The physical eye controls transit.
+    public Vector3 LimitEyeOffset(Vector3 eye,Vector3 offset,bool physics)
+    {
+        if(!Paired)return offset;
+        for(int i=0;i<2;i++){
+            var pose=slots[i].Pose(physics);
+            var local=Quaternion.Inverse(pose.rotation)*(eye-pose.position);
+            if(Mathf.Abs(local.z)>.13f || new Vector2(local.x,local.y).magnitude>Radius+.13f)continue;
+            float along=Vector3.Dot(offset,pose.forward);
+            if(Mathf.Abs(local.z)<.001f)offset-=pose.forward*along;
+            else if(along*local.z<0 && Mathf.Abs(along)>.9f*Mathf.Abs(local.z))
+                offset-=pose.forward*(along+.9f*local.z);
+        }
+        return offset;
+    }
+
     public bool Crossing(Vector3 eye,Vector3 velocity,out Vector3 mapped,out Quaternion turn,out Vector3 mappedVelocity,bool physics=false)
         => Crossing(eye,velocity,out mapped,out turn,out mappedVelocity,out _,physics);
 
