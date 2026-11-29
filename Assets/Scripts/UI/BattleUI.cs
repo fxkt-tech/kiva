@@ -18,15 +18,13 @@ namespace Kiva.UI
         [SerializeField] Button pauseButton;
         [SerializeField] SettingsPanel settings;
         Action togglePause, leave;
-        string stageTitle;
         GameObject priorFocus;
         public WorkshopHud Hud => hud;
 
-        public void Bind(Action toggle, Action returnToLobby, string title)
+        public void Bind(Action toggle, Action returnToLobby)
         {
             togglePause = toggle;
             leave = returnToLobby;
-            stageTitle = title;
             NightUi.BindClick(pauseButton, togglePause);
         }
 
@@ -39,7 +37,7 @@ namespace Kiva.UI
             if (paused)
             {
                 priorFocus = EventSystem.current.currentSelectedGameObject;
-                settings.Open(togglePause, leave, stageTitle);
+                settings.Open(togglePause, leave);
             }
             else
             {

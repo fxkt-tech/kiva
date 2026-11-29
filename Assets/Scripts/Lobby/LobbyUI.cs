@@ -53,14 +53,14 @@ namespace Kiva.Lobby
             }
             ShowHome(false);
             choosing = true;
-            selection.Show(true, (RectTransform)mode.transform);
+            selection.Show(true);
         }
 
         void CloseLevels()
         {
             if (!choosing) return;
             choosing = false;
-            selection.Show(false, (RectTransform)mode.transform, () =>
+            selection.Show(false, () =>
             {
                 ShowHome(true);
                 NightUi.Focus(mode);

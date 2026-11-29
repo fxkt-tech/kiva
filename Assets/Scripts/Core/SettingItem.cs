@@ -15,7 +15,8 @@ namespace Kiva.Core
         public readonly string[] names;
         public readonly int steps;
         public string help;
-        // Changes to the actual window are previewed before they are saved.
+        public string Section { get; private set; }
+        // These settings also change the actual game window.
         public bool display;
         readonly Func<GameSettings, int> index;
         readonly Action<GameSettings, int> choose;
@@ -36,6 +37,12 @@ namespace Kiva.Core
             this.show = show;
         }
 
+        public SettingItem InSection(string section)
+        {
+            Section = section;
+            return this;
+        }
+
         public SettingItem Help(string text)
         {
             help = text;
@@ -54,15 +61,14 @@ namespace Kiva.Core
         public bool Changed => changed != null ? changed(GameSettings.Current) : index(GameSettings.Current) != index(GameSettings.Defaults);
 
         // Change, apply and save in one place.
-        public void Choose(int value, bool save = true)
+        public void Choose(int value)
         {
             var settings = GameSettings.Current;
             choose(settings, value);
             settings.Apply();
             if (display)
                 settings.ApplyDisplay();
-            if (save)
-                settings.Save();
+            settings.Save();
         }
 
         public void ResetValue()

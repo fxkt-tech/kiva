@@ -30,7 +30,6 @@ namespace Kiva.Core
         };
         FullScreenMode launchMode;
         int displayRequest;
-        internal bool DisplayChanging { get; private set; }
         static GameSettings current, defaults;
         // Raised by Apply so systems such as audio pick up new values without GameSettings knowing them.
         public static event Action<GameSettings> Applied;
@@ -113,16 +112,11 @@ namespace Kiva.Core
             }
         }
 
-        public void ApplyDisplay()
+        public async void ApplyDisplay()
         {
+            var size = Resolution;
             var mode = customDisplay ? (windowed ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow) : launchMode;
-            RequestDisplay(Resolution, mode);
-        }
-
-        internal async void RequestDisplay(Vector2Int size, FullScreenMode mode)
-        {
             int request = ++displayRequest;
-            DisplayChanging = true;
             Screen.SetResolution(size.x, size.y, mode);
             // Windows can send a desktop-sized resize after applying the request,
             // especially on startup or when changing window modes.
@@ -131,12 +125,7 @@ namespace Kiva.Core
             if (request != displayRequest)
                 return;
             if (Screen.width != size.x || Screen.height != size.y || Screen.fullScreenMode != mode)
-            {
                 Screen.SetResolution(size.x, size.y, mode);
-                await Awaitable.NextFrameAsync();
-            }
-            if (request == displayRequest)
-                DisplayChanging = false;
         }
 
         public void SetResolution(Vector2Int size)
@@ -145,17 +134,22 @@ namespace Kiva.Core
             height = size.y;
         }
 
-        void StepResolution(int direction)
+        internal List<Vector2Int> DisplaySizes()
         {
-            var now = Resolution;
-            var available = new HashSet<Vector2Int> { now };
+            var available = new HashSet<Vector2Int> { Resolution };
             foreach (var preset in ResolutionPresets)
                 available.Add(preset.size);
             foreach (var r in Screen.resolutions)
                 available.Add(new Vector2Int(r.width, r.height));
             var sizes = new List<Vector2Int>(available);
             sizes.Sort((a, b) => a.x == b.x ? a.y.CompareTo(b.y) : a.x.CompareTo(b.x));
-            SetResolution(sizes[(sizes.IndexOf(now) + direction + sizes.Count) % sizes.Count]);
+            return sizes;
+        }
+
+        void StepResolution(int direction)
+        {
+            var sizes = DisplaySizes();
+            SetResolution(sizes[(sizes.IndexOf(Resolution) + direction + sizes.Count) % sizes.Count]);
         }
 
         public static readonly SettingItem[] Items = {
@@ -167,20 +161,6 @@ namespace Kiva.Core
                 .Help("转动视角的快慢。1.0 是默认手感，数值越大转得越快。"),
             SettingItem.Toggle("操作", "反转 Y 轴", s => s.invertY, (s, v) => s.invertY = v)
                 .Help("开启后，鼠标向前推视角向下，向后拉视角向上。"),
-            SettingItem.Slider("画面", "视野角", s => s.fieldOfView, (s, v) => s.fieldOfView = Mathf.RoundToInt(v), 60, 100, 5, "0")
-                .Help("视野的宽窄。数值大看得更广，但画面边缘会拉伸。"),
-            SettingItem.Toggle("画面", "飞行镜头动效", s => s.flightCamera, (s, v) => s.flightCamera = v)
-                .Help("超过 6 米/秒后，视野逐渐拉宽，画面边缘出现拖影和速度线。制动和碰撞会带来镜头回弹。"),
-            SettingItem.Slider("画面", "门中门层数", s => s.portalDepth, (s, v) => s.portalDepth = Mathf.RoundToInt(v), 0, 4, 1, "0")
-                .Help("从一扇门里最多能连续看穿几层门。0 时门内只显示纸面，层数越高越耗性能。"),
-            SettingItem.Toggle("画面", "垂直同步", s => s.vSync, (s, v) => s.vSync = v)
-                .Help("让帧率跟随显示器刷新率，消除画面撕裂，可能略增操作延迟。"),
-            SettingItem.Choice("画面", "帧率上限", s => s.frameCap, (s, v) => s.frameCap = v,
-                new[] { 0, 30, 60, 120, 144, 240 }, new[] { "不限", "30", "60", "120", "144", "240" })
-                .Help("限制最高帧率，降低发热和风扇噪音。"),
-            SettingItem.Choice("画面", "阴影精度", s => s.shadowResolution, (s, v) => s.shadowResolution = v,
-                new[] { 1024, 2048, 4096 }, new[] { "低", "中", "高" })
-                .Help("关卡主光投影的清晰度。进入关卡时生效。"),
             new SettingItem(SettingItem.Kind.Options, "画面", "显示模式", new[] { "窗口", "全屏" }, 0,
                 s => (s.customDisplay ? !s.windowed : Screen.fullScreen) ? 1 : 0,
                 (s, i) =>
@@ -189,7 +169,7 @@ namespace Kiva.Core
                     s.customDisplay = true;
                 }, null)
                 .Display(s => s.customDisplay, s => s.customDisplay = false)
-                .Help("窗口或无边框全屏。改动后需要确认，10 秒不确认自动还原。"),
+                .Help("在窗口与无边框全屏之间切换。").InSection("显示"),
             new SettingItem(SettingItem.Kind.Resolution, "画面", "画面尺寸", null, 0, null, (s, d) => s.StepResolution(d),
                 s =>
                 {
@@ -197,7 +177,21 @@ namespace Kiva.Core
                     return size.x + " × " + size.y;
                 })
                 .Display(s => s.width > 0 && s.height > 0, s => s.width = s.height = 0)
-                .Help("默认按屏幕尺寸，最高 2K。用 − / ＋ 可选其他分辨率。"),
+                .Help("从常用尺寸和显示器支持的分辨率中选择。").InSection("显示"),
+            SettingItem.Toggle("画面", "垂直同步", s => s.vSync, (s, v) => s.vSync = v)
+                .Help("让帧率跟随显示器刷新率，消除画面撕裂，可能略增操作延迟。").InSection("性能"),
+            SettingItem.Choice("画面", "帧率上限", s => s.frameCap, (s, v) => s.frameCap = v,
+                new[] { 0, 30, 60, 120, 144, 240 }, new[] { "不限", "30", "60", "120", "144", "240" })
+                .Help("限制最高帧率，降低发热和风扇噪音。").InSection("性能"),
+            SettingItem.Choice("画面", "阴影精度", s => s.shadowResolution, (s, v) => s.shadowResolution = v,
+                new[] { 1024, 2048, 4096 }, new[] { "低", "中", "高" })
+                .Help("关卡主光投影的清晰度。进入关卡时生效。").InSection("性能"),
+            SettingItem.Slider("画面", "门中门层数", s => s.portalDepth, (s, v) => s.portalDepth = Mathf.RoundToInt(v), 0, 4, 1, "0")
+                .Help("从一扇门里最多能连续看穿几层门。0 时门内只显示纸面，层数越高越耗性能。").InSection("性能"),
+            SettingItem.Slider("画面", "视野角", s => s.fieldOfView, (s, v) => s.fieldOfView = Mathf.RoundToInt(v), 60, 100, 5, "0")
+                .Help("视野的宽窄。数值大看得更广，但画面边缘会拉伸。").InSection("镜头"),
+            SettingItem.Toggle("画面", "飞行镜头动效", s => s.flightCamera, (s, v) => s.flightCamera = v)
+                .Help("超过 6 米/秒后，视野逐渐拉宽，画面边缘出现拖影和速度线。制动和碰撞会带来镜头回弹。").InSection("镜头"),
             SettingItem.Toggle("界面", "准星", s => s.crosshair, (s, v) => s.crosshair = v)
                 .Help("屏幕中央的瞄准标记，同时显示两扇门是否已放置。"),
             SettingItem.Toggle("界面", "操作提示", s => s.hints, (s, v) => s.hints = v)

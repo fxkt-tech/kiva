@@ -18,6 +18,7 @@ namespace Kiva.UI
             if (bounds.min.y < viewport.rect.yMin) pos.y += viewport.rect.yMin - bounds.min.y;
             else if (bounds.max.y > viewport.rect.yMax) pos.y -= bounds.max.y - viewport.rect.yMax;
             pos.y = Mathf.Clamp(pos.y, 0, Mathf.Max(0, scroll.content.rect.height - viewport.rect.height));
+            if (scroll is SettingsScrollRect settings) settings.StopWheel();
             scroll.content.anchoredPosition = pos;
         }
     }

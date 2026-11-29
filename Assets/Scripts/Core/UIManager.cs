@@ -19,7 +19,8 @@ namespace Kiva.Core
         public static UIManager Instance { get; private set; }
         readonly ScreenStack stack = new ScreenStack();
         EventSystem events;
-        InputAction cancel;
+        InputAction cancel, rightBack;
+        IScreen rightClickOrigin;
         Scene owner;
         SceneUI root;
         Coroutine loading;
@@ -49,6 +50,10 @@ namespace Kiva.Core
             events = GetComponent<EventSystem>();
             cancel = GetComponent<InputSystemUIInputModule>().cancel.action;
             cancel.performed += Back;
+            rightBack = new InputAction("MenuBack", InputActionType.Button, "<Mouse>/rightButton", interactions: "press(behavior=1)");
+            rightBack.started += BeginRightClick;
+            rightBack.performed += EndRightClick;
+            rightBack.Enable();
             SceneManager.sceneUnloaded += Release;
             fade = CreateFade();
         }
@@ -106,8 +111,22 @@ namespace Kiva.Core
         // Overlays call Push when they open and Remove when they close.
         public void Push(IScreen screen) => stack.Push(screen);
         public void Remove(IScreen screen) => stack.Remove(screen);
+        public bool IsTop(IScreen screen) => stack.Top == screen;
 
         void Back(InputAction.CallbackContext context) => Cancel();
+
+        void BeginRightClick(InputAction.CallbackContext context)
+        {
+            var screen = stack.Top;
+            rightClickOrigin = screen != root && !Transitioning ? screen : null;
+        }
+
+        void EndRightClick(InputAction.CallbackContext context)
+        {
+            // Resume on release, after the gameplay action bound to the same button has ended.
+            if (rightClickOrigin != null && rightClickOrigin == stack.Top) Cancel();
+            rightClickOrigin = null;
+        }
 
         // What the cancel button does: close the topmost open screen. False when nothing took it.
         public bool Cancel() => !Transitioning && stack.Back();
@@ -119,6 +138,7 @@ namespace Kiva.Core
 
         void ClearScreens()
         {
+            rightClickOrigin = null;
             if (loading != null) StopCoroutine(loading);
             loading = null;
             if (events.currentSelectedGameObject) events.SetSelectedGameObject(null);
@@ -188,6 +208,7 @@ namespace Kiva.Core
         {
             if (Instance != this) return;
             cancel.performed -= Back;
+            rightBack.Dispose();
             SceneManager.sceneUnloaded -= Release;
             Instance = null;
         }

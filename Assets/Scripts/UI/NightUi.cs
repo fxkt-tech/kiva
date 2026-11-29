@@ -9,6 +9,11 @@ namespace Kiva.UI
     // Shared typography and controls for the pause menu.
     public static class NightUi
     {
+        internal static readonly Color Ink = new Color32(39, 40, 40, 255), Paper = new Color32(246, 246, 242, 255);
+        internal static readonly Color PlaqueWhite = new Color32(239, 239, 237, 255);
+        internal static readonly Color ExitRed = new Color32(166, 49, 55, 255);
+        internal static readonly Color Yellow = new Color32(255, 217, 0, 255);
+
         static Font body, hand, display;
         public static Font Body => body ? body : body = Resources.Load<Font>("NightUi/Body");
         public static Font Hand => hand ? hand : hand = Resources.Load<Font>("NightUi/Hand");
@@ -66,6 +71,61 @@ namespace Kiva.UI
                 BindClick(b, click);
             return b;
         }
+        internal static SettingsGraphic Graphic(Transform parent, string name, SettingsGraphic.Part part,
+            float x, float y, float w, float h, Color color)
+        {
+            var rect = Place(parent, name, x, y, w, h);
+            var graphic = rect.gameObject.AddComponent<SettingsGraphic>();
+            graphic.part = part;
+            graphic.color = color;
+            graphic.raycastTarget = false;
+            return graphic;
+        }
+
+        internal static Text Caption(Transform parent, string text, float x, float width, float height, int size,
+            Color ink, TextAnchor alignment = TextAnchor.MiddleCenter)
+        {
+            var label = Label(parent, text, x, 0, width, height, size, ink, Body, alignment);
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            label.verticalOverflow = VerticalWrapMode.Overflow;
+            label.gameObject.AddComponent<CenteredButtonText>();
+            return label;
+        }
+
+        internal static void ButtonColors(Selectable control, Graphic surface, Color face)
+        {
+            Color normal = face == Paper ? (Color)new Color32(220, 222, 218, 255) : face;
+            Color lit = face.a == 0 ? (Color)new Color32(121, 123, 121, 255) :
+                face == ExitRed ? (Color)new Color32(190, 63, 67, 255) :
+                face == Paper || face == PlaqueWhite ? Color.white : Color.Lerp(face, Color.white, .28f);
+            surface.color = Color.white;
+            control.targetGraphic = surface;
+            var colors = control.colors;
+            colors.normalColor = normal;
+            colors.highlightedColor = lit;
+            colors.selectedColor = Color.Lerp(normal, lit, .60f);
+            colors.pressedColor = Color.Lerp(lit, Color.black, .20f);
+            colors.disabledColor = normal * new Color(.78f, .78f, .78f, 1);
+            colors.fadeDuration = .09f;
+            control.colors = colors;
+            surface.CrossFadeColor(normal, 0, true, true);
+        }
+
+        internal static Button ActionButton(Transform parent, string name, float x, float y, float w, float h,
+            Color face, Action action, string caption = "", SettingsGraphic.Part? shape = null, Color? ink = null)
+        {
+            Graphic surface;
+            if (shape.HasValue) surface = Graphic(parent, name, shape.Value, x, y, w, h, face);
+            else surface = Panel(parent, name, x, y, w, h, face);
+            surface.raycastTarget = true;
+            var button = surface.gameObject.AddComponent<SettingsButton>();
+            ButtonColors(button, surface, face);
+            BindClick(button, action);
+            if (caption.Length > 0)
+                Caption(surface.transform, caption, 0, w, h, 16, ink ?? Ink);
+            return button;
+        }
+
         public static void BindClick(Button button, Action action)
         {
             button.onClick.AddListener(() =>

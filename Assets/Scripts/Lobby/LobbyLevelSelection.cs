@@ -12,10 +12,7 @@ namespace Kiva.Lobby
     public sealed class LobbyLevelSelection : MonoBehaviour, IScreen
     {
         [SerializeField] Button back;
-        [SerializeField] RectTransform panel;
         [SerializeField] CanvasGroup fade;
-        Vector2 restPosition;
-        float progress;
         Button initialFocus;
         Action close;
 
@@ -27,34 +24,38 @@ namespace Kiva.Lobby
         public void Bind(Action onClose, Action<LevelDefinition> play)
         {
             close = onClose;
-            restPosition = panel.anchoredPosition;
             NightUi.BindClick(back, onClose);
-            var above = back;
+            Button previous = null;
             foreach (var card in GetComponentsInChildren<LobbyLevelCard>(true))
             {
                 var button = card.Bind(play);
                 if (!button.interactable) continue;
                 if (!initialFocus) initialFocus = button;
-                var nav = above.navigation;
-                nav.mode = Navigation.Mode.Explicit;
-                nav.selectOnDown = button;
-                above.navigation = nav;
-                button.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = above };
-                above = button;
+                button.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = previous, selectOnUp = back };
+                if (previous)
+                {
+                    var nav = previous.navigation;
+                    nav.selectOnRight = button;
+                    previous.navigation = nav;
+                }
+                previous = button;
             }
+            back.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnDown = previous };
         }
 
-        public void Show(bool open, RectTransform origin, Action closed = null)
+        public void Show(bool open, Action closed = null)
         {
             gameObject.SetActive(true);
             StopAllCoroutines();
-            fade.interactable = fade.blocksRaycasts = open;
+            fade.interactable = open;
             if (open)
             {
+                fade.alpha = 0;
+                transform.SetAsLastSibling();
                 NightUi.Focus(initialFocus ? initialFocus : back);
                 if (UIManager.Instance) UIManager.Instance.Push(this);
             }
-            StartCoroutine(Reveal(open, origin, closed));
+            StartCoroutine(Reveal(open, closed));
         }
 
         void OnDisable()
@@ -69,23 +70,16 @@ namespace Kiva.Lobby
                 NightUi.Focus(initialFocus ? initialFocus : back);
         }
 
-        IEnumerator Reveal(bool open, RectTransform origin, Action closed)
+        IEnumerator Reveal(bool open, Action closed)
         {
             float target = open ? 1f : 0f;
-            do
+            while (fade.alpha != target)
             {
-                progress = Mathf.MoveTowards(progress, target, Time.unscaledDeltaTime / .22f);
-                float t = Mathf.SmoothStep(0f, 1f, progress);
-                panel.anchoredPosition = restPosition;
-                Vector2 source = panel.parent.InverseTransformPoint(origin.TransformPoint(origin.rect.center));
-                panel.anchoredPosition += (source - (Vector2)panel.localPosition) * (1f - t);
-                panel.localScale = Vector3.one * Mathf.Lerp(.36f, 1f, t);
-                fade.alpha = t;
-                if (progress != target) yield return null;
-            } while (progress != target);
+                fade.alpha = Mathf.MoveTowards(fade.alpha, target, Time.unscaledDeltaTime / .12f);
+                yield return null;
+            }
             if (!open)
             {
-                if (UIManager.Instance) UIManager.Instance.Remove(this);
                 gameObject.SetActive(false);
                 closed?.Invoke();
             }

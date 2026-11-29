@@ -29,7 +29,7 @@ namespace Kiva.Workshop
         void Begin(BattleUI ui)
         {
             battle = ui;
-            ui.Bind(TogglePause, ReturnToLobby, layout.Definition.title);
+            ui.Bind(TogglePause, ReturnToLobby);
             level.gameObject.SetActive(true);
             level.Build(ui.Hud, layout, Complete, ui.SetPaused);
             level.Begin();
