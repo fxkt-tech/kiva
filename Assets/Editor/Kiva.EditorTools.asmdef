@@ -1,0 +1,19 @@
+{
+    "name": "Kiva.EditorTools",
+    "rootNamespace": "Kiva.EditorTools",
+    "references": [
+        "Kiva.Runtime",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
