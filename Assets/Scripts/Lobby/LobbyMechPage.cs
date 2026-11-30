@@ -17,20 +17,35 @@ namespace Kiva.Lobby
         AudioSource voicePreview;
         bool voiceAudition;
         const float LeftWidth = 224, RightWidth = 266, RightTop = 52, RightBottom = 40;
-        const string ActionFolder = "Vermilion/Actions/";
         const float DetailInset = 6, HeaderHeight = 38, DetailTop = 55, DetailWidth = RightWidth - DetailInset * 2;
         const float ListWidth = DetailWidth - 12, RowHeight = 42, RowGap = 7;
 
         [Serializable]
-        sealed class VoiceCatalog { public VoiceEntry[] entries; }
+        sealed class PreviewCatalog { public PreviewEntry[] entries; }
 
         [Serializable]
-        sealed class VoiceEntry { public string group, title, id; }
+        sealed class PreviewEntry { public string group, title, id, path; public bool loop, sword; }
 
-        public static void Open(Transform parent, MechDefinition mech, Texture2D glyphs, Action closed)
+        public static void Open(Transform parent, MechDefinition mech, Texture2D glyphs, Action closed,
+            IReadOnlyList<MechDefinition> choices = null, Action<MechDefinition> selectMech = null)
         {
             var page = Create<LobbyMechPage>(parent, mech.Title, glyphs, closed, section: "机型");
             page.Build(mech);
+            if (choices != null && selectMech != null)
+            {
+                for (int i = 0; i < choices.Count; i++)
+                {
+                    var alternate = choices[i];
+                    var label = "切换到" + alternate.Title;
+                    var button = ActionButton(page.body, label, i * 138, 49, 132, 26, Ink, () =>
+                    {
+                        page.StopVoice();
+                        page.Back();
+                        selectMech(alternate);
+                    }, label, ink: Paper);
+                    if (!page.current) page.current = button;
+                }
+            }
             page.Layout();
             Focus(page.current ? page.current : page.back);
             page.PlayVoice(mech.IntroductionVoice, audition: false);
@@ -230,7 +245,11 @@ namespace Kiva.Lobby
 
             overview.gameObject.SetActive(index == 0);
             if (index == 1 && !actionList) BuildActionList();
-            if (actionList) actionList.gameObject.SetActive(index == 1);
+            if (actionList)
+            {
+                if (index != 1 && actionList.gameObject.activeSelf) modelView.EndActionPreview();
+                actionList.gameObject.SetActive(index == 1);
+            }
             if (index == 2 && !voiceList) BuildVoiceList();
             if (voiceList)
             {
@@ -300,7 +319,12 @@ namespace Kiva.Lobby
         void BuildActionList()
         {
             actionList = MakeDetailList("动作列表内容");
-            if (profile.Designation != "VERMILION")
+            var actionFolder = profile.AssetFolder + "/Actions/";
+            if (modelView.HasCharacterPortrait && FillPreviewList(actionList, actionFolder + "Catalog", entry =>
+                modelView.Play(Resources.Load<AnimationClip>($"{profile.AssetFolder}/{entry.path}"), entry.loop, entry.sword)))
+                return;
+
+            if (!modelView.HasCharacterPortrait || profile.Designation != "VERMILION")
             {
                 Words(actionList.content, "暂无动作", 0, 0, ListWidth, RowHeight, 13, Muted);
                 FinishList(actionList, RowHeight);
@@ -308,7 +332,7 @@ namespace Kiva.Lobby
             }
 
             float y = 0;
-            var catalog = Resources.Load<TextAsset>(ActionFolder + "Available");
+            var catalog = Resources.Load<TextAsset>(actionFolder + "Available");
             var availableActions = catalog ? new HashSet<string>(
                 catalog.text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal) : null;
             foreach (var (group, actions) in ActionGroups)
@@ -316,10 +340,11 @@ namespace Kiva.Lobby
                 y = ListGroup(actionList, group, y);
                 foreach (var (name, id) in actions)
                 {
-                    var key = "a_actor_azrila_" + id;
-                    var path = ActionFolder + key;
+                    var key = profile.ActionPrefix + id;
+                    var path = actionFolder + key;
                     bool available = modelView.HasCharacterPortrait && (availableActions?.Contains(key)
                         ?? modelView.CanPlay(Resources.Load<AnimationClip>(path)));
+                    if (!available && id == "battle_attack_05") continue;
                     ListEntry(actionList, name, y, () => modelView.Play(Resources.Load<AnimationClip>(path)), available);
                     y += RowHeight + RowGap;
                 }
@@ -331,16 +356,20 @@ namespace Kiva.Lobby
         void BuildVoiceList()
         {
             voiceList = MakeDetailList("语音列表内容");
-            var asset = string.IsNullOrEmpty(profile.VoiceFolder) ? null
-                : Resources.Load<TextAsset>(profile.VoiceFolder + "/Catalog");
-            var entries = asset ? JsonUtility.FromJson<VoiceCatalog>(asset.text)?.entries : null;
-            if (entries == null || entries.Length == 0 || !AudioManager.Instance)
-            {
-                Words(voiceList.content, "暂无语音", 0, 0, ListWidth, RowHeight, 13, Muted);
-                FinishList(voiceList, RowHeight);
+            if (AudioManager.Instance && !string.IsNullOrEmpty(profile.VoiceFolder) &&
+                FillPreviewList(voiceList, profile.VoiceFolder + "/Catalog", entry =>
+                    PlayVoice(entry.id, audition: true, path: entry.path)))
                 return;
-            }
 
+            Words(voiceList.content, "暂无语音", 0, 0, ListWidth, RowHeight, 13, Muted);
+            FinishList(voiceList, RowHeight);
+        }
+
+        bool FillPreviewList(SettingsScrollRect list, string path, Action<PreviewEntry> play)
+        {
+            var asset = Resources.Load<TextAsset>(path);
+            var entries = asset ? JsonUtility.FromJson<PreviewCatalog>(asset.text)?.entries : null;
+            if (entries == null || entries.Length == 0) return false;
             float y = 0;
             string group = null;
             foreach (var entry in entries)
@@ -349,21 +378,23 @@ namespace Kiva.Lobby
                 {
                     if (group != null) y += RowGap;
                     group = entry.group;
-                    y = ListGroup(voiceList, group, y);
+                    y = ListGroup(list, group, y);
                 }
-                ListEntry(voiceList, entry.title, y, () => PlayVoice(entry.id, audition: true));
+                ListEntry(list, entry.title, y, () => play(entry));
                 y += RowHeight + RowGap;
             }
-            FinishList(voiceList, y - RowGap);
+            FinishList(list, y - RowGap);
+            return true;
         }
 
-        void PlayVoice(string id, bool audition)
+        void PlayVoice(string id, bool audition, string path = null)
         {
             if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(profile.VoiceFolder) || !AudioManager.Instance) return;
-            var clip = Resources.Load<AudioClip>($"{profile.VoiceFolder}/{id}");
+            var resource = string.IsNullOrEmpty(path) ? $"{profile.VoiceFolder}/{id}" : $"{profile.AssetFolder}/{path}";
+            var clip = Resources.Load<AudioClip>(resource);
             if (!clip) return;
             StopVoice();
-            if (!voicePreview) voicePreview = AudioManager.Instance.CreateVoicePreview(gameObject);
+            if (!voicePreview) voicePreview = AudioManager.Instance.CreateCharacterVoice(gameObject);
             voiceAudition = audition;
             voicePreview.clip = clip;
             voicePreview.Play();
@@ -404,7 +435,7 @@ namespace Kiva.Lobby
             }),
             ("战斗", new[] {
                 ("普攻一段", "battle_attack_01"), ("普攻二段", "battle_attack_02"),
-                ("普攻三段", "battle_attack_03"), ("普攻四段", "battle_attack_04"),
+                ("普攻三段", "battle_attack_03"), ("普攻四段", "battle_attack_04"), ("普攻五段", "battle_attack_05"),
                 ("重击", "battle_power_attack"), ("冲刺攻击", "battle_dash_attack"),
                 ("空中攻击起手", "battle_air_atk_start"), ("空中攻击循环", "battle_air_atk_loop"),
                 ("空中攻击收招", "battle_air_atk_end"), ("战技", "battle_normal_skill"),

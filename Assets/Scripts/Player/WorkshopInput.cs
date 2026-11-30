@@ -11,10 +11,10 @@ namespace Kiva.Player
     {
         // Mouse counts are scaled to degrees; a full stick turns this many degrees per second.
         const float MouseDegreesPerCount = .22f, StickDegreesPerSecond = 160f;
-        static readonly string[] ToolActions = { "Tool1", "Tool2", "Tool3" };
+        static readonly string[] ToolActions = { "Tool1", "Tool2", "Tool3", "Sword" };
 
         public Vector2 movement, turn;
-        public bool spacePressed, ascendHeld, jetpackPressed, boostPressed, boostHeld;
+        public bool spacePressed, ascendHeld, jetpackPressed, boostPressed, boostHeld, boostReleased, walkHeld;
         public bool primary, secondary, retry, restart;
         public int selectMask, cycle;
 
@@ -34,11 +34,13 @@ namespace Kiva.Player
             input.spacePressed = jump.WasPressedThisFrame();
             input.ascendHeld = jump.IsPressed();
             input.jetpackPressed = GameInput.Action("Jetpack").WasPressedThisFrame();
-            if (!flying && !input.jetpackPressed && GameInput.Action("Walk").IsPressed())
+            input.walkHeld = !flying && !input.jetpackPressed && GameInput.Action("Walk").IsPressed();
+            if (input.walkHeld)
                 input.movement *= WorkshopMotor.WalkSpeed / WorkshopMotor.GroundSpeed;
             var boost = GameInput.Action("Boost");
             input.boostPressed = boost.WasPressedThisFrame();
             input.boostHeld = boost.IsPressed();
+            input.boostReleased = boost.WasReleasedThisFrame();
             for (int i = 0; i < ToolActions.Length; i++)
                 if (GameInput.Action(ToolActions[i]).WasPressedThisFrame()) input.selectMask |= 1 << i;
             float scroll = GameInput.Action("CycleScroll").ReadValue<float>();

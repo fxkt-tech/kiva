@@ -1,4 +1,6 @@
 using UnityEngine;
+using Kiva.Workshop;
+using Kiva.Lobby;
 
 namespace Kiva.Player
 {
@@ -11,19 +13,36 @@ namespace Kiva.Player
         float stride, strideWeight, runWeight, airborneTime, landing;
         VermilionModel model;
         VermilionMotion motion;
+        VermilionSword sword;
+        VermilionGroundAnimation groundMotion;
+        MechDefinition profile;
 
+        internal MechDefinition Profile => profile;
         public float CameraFocusHeight => model != null ? .88f : .25f;
         internal bool HasAuthoredGait => motion?.HasGaits == true;
-        internal Footfall StepSound => HasAuthoredGait ? motion.Step : Footfall.None;
+        internal Footfall StepSound => motion?.Step ?? Footfall.None;
+        internal bool Attacking => sword?.Attacking == true;
+        internal bool AttackLocksMovement => sword?.LocksMovement == true;
+        internal bool AirAttacking => sword?.AirAttacking == true;
+        internal bool AirWindingUp => sword?.AirWindingUp == true;
+        internal bool SuspendsAirWindup => sword?.SuspendsAirWindup == true;
+        internal bool Diving => sword?.Diving == true;
+        internal bool ShowingSword => sword?.Showing == true;
 
         void Awake()
         {
-            var asset = VermilionModel.Load();
+            profile = MechDefinition.Selected;
+            var asset = profile ? profile.CharacterModel : VermilionModel.Load();
+            if (!asset && profile)
+            {
+                profile = null;
+                asset = VermilionModel.Load();
+            }
             if (!asset) return;
             model = new VermilionModel(Instantiate(asset, transform), ModelLayer);
             model.Root.localScale /= WorkshopMotor.BirdScale;
             model.Root.localPosition = Vector3.up * .002f;
-            motion = new VermilionMotion(model.Root);
+            motion = new VermilionMotion(model.Root, profile);
             plumage.gameObject.SetActive(false);
             foreach (var foot in feet) foot.gameObject.SetActive(false);
         }
@@ -31,22 +50,86 @@ namespace Kiva.Player
         public void ResetMotion()
         {
             stride = strideWeight = runWeight = airborneTime = landing = 0;
+            CancelAttack();
+            groundMotion?.Reset();
             motion?.Reset();
             if (model == null) return;
             model.PoseMovement(0, 0, 0, Vector3.zero, true, false, 0);
             model.UpdateFaceLighting();
         }
 
-        public void BeginJump(float speed) => motion?.BeginJump(speed > WorkshopMotor.WalkSpeed + .5f);
+        public void BeginJump(float speed, bool sprinting = false)
+        {
+            sword?.CancelPose();
+            CancelGroundMove();
+            motion?.BeginJump(speed > WorkshopMotor.WalkSpeed + .5f, sprinting);
+        }
 
-        public void Pose(Vector3 velocity, float yaw, bool grounded, float dt, bool flying = false)
+        internal bool SelectSword(bool selected, PlayerAudio audio, SwordPracticeTarget target)
+        {
+            if (selected && sword == null && model != null)
+                sword = VermilionSword.Load(model.Root, motion, audio, profile);
+            if (sword == null) return false;
+            sword.Select(selected, target);
+            return selected;
+        }
+
+        internal void BindGroundMotion(PlayerAudio audio)
+        {
+            if (motion == null) return;
+            if (profile) audio.BindMovementVoice(profile.AssetFolder + "/MovementVoice/");
+            groundMotion ??= new VermilionGroundAnimation(motion, audio, profile);
+        }
+
+        internal void BeginGroundMove(GroundMove cue)
+        {
+            if (cue is GroundMove.DodgeForward or GroundMove.DodgeBack or GroundMove.SprintStart) sword?.CancelPose();
+            groundMotion?.Begin(cue);
+        }
+
+        internal void CancelGroundMove() => groundMotion?.Cancel();
+
+        internal float? StepGroundStop(bool eligible, bool released, float entrySpeed, float dt) =>
+            motion?.StepGroundStop(eligible, released, entrySpeed, dt);
+
+        internal void ResumeGroundMovement(bool dodging) => groundMotion?.ResumeMovement(dodging);
+
+        internal void Attack(bool rush)
+        {
+            CancelGroundMove();
+            sword?.Press(rush);
+        }
+
+        internal bool BeginAirAttack()
+        {
+            if (sword?.PressAir() != true) return false;
+            CancelGroundMove();
+            return true;
+        }
+        internal void CancelAttack() => sword?.Cancel();
+
+        public void Pose(Vector3 velocity, float yaw, bool grounded, float dt, bool flying = false,
+            bool sprinting = false, RaycastHit ground = default, bool walking = false, bool moveRequested = false)
         {
             float speed = new Vector2(velocity.x, velocity.z).magnitude;
             float step = grounded ? Mathf.Clamp01(speed / WorkshopMotor.GroundSpeed) : 0;
             Face(yaw);
             if (model != null)
             {
-                motion.Advance(grounded, flying, speed, dt);
+                if (!Attacking && groundMotion != null &&
+                    (!motion.NeedsLanding || groundMotion.OverridesLanding) &&
+                    groundMotion.Pose(grounded && !flying, sprinting, dt))
+                {
+                    model.UpdateFaceLighting();
+                    return;
+                }
+                if (sword != null && sword.Pose(grounded && !flying, transform.InverseTransformDirection(velocity),
+                    dt, ground, walking, moveRequested))
+                {
+                    model.UpdateFaceLighting();
+                    return;
+                }
+                motion.Advance(grounded, flying, speed, dt, walking, moveRequested);
                 if (grounded && airborneTime > .09f && !motion.Playing) landing = .065f;
                 airborneTime = grounded ? 0 : airborneTime + dt;
                 landing = Mathf.MoveTowards(landing, 0, .36f * dt);
@@ -84,8 +167,8 @@ namespace Kiva.Player
     internal sealed class VermilionModel
     {
         public Transform Root { get; }
-        readonly Bone leftArm, rightArm, leftLeg, rightLeg;
-        readonly Bone leftKnee, rightKnee, leftElbow, rightElbow;
+        readonly Bone leftArm, rightArm, leftElbow, rightElbow;
+        LegJoint leftLeg, rightLeg, leftKnee, rightKnee;
         static readonly int HeadForward = Shader.PropertyToID("_EmberHeadForward");
         static readonly int HeadRight = Shader.PropertyToID("_EmberHeadRight");
         readonly SkinnedMeshRenderer[] skins;
@@ -113,10 +196,14 @@ namespace Kiva.Player
                     case "腕.R": rightArm = new Bone(bone); break;
                     case "ひじ.L": leftElbow = new Bone(bone); break;
                     case "ひじ.R": rightElbow = new Bone(bone); break;
-                    case "足D.L": leftLeg = new Bone(bone); break;
-                    case "足D.R": rightLeg = new Bone(bone); break;
-                    case "ひざD.L": leftKnee = new Bone(bone); break;
-                    case "ひざD.R": rightKnee = new Bone(bone); break;
+                    case "足.L": leftLeg.driver = new Bone(bone); break;
+                    case "足.R": rightLeg.driver = new Bone(bone); break;
+                    case "ひざ.L": leftKnee.driver = new Bone(bone); break;
+                    case "ひざ.R": rightKnee.driver = new Bone(bone); break;
+                    case "足D.L": leftLeg.deform = new Bone(bone); break;
+                    case "足D.R": rightLeg.deform = new Bone(bone); break;
+                    case "ひざD.L": leftKnee.deform = new Bone(bone); break;
+                    case "ひざD.R": rightKnee.deform = new Bone(bone); break;
                 }
             }
             if (head)
@@ -187,6 +274,18 @@ namespace Kiva.Player
             rightLeg.Rotate(Root, flying ? 23 : 3 - rise * 14);
             leftKnee.Rotate(Root, flying ? 19 : 18 + Mathf.Max(0, rise) * 20);
             rightKnee.Rotate(Root, flying ? 25 : 21 + Mathf.Max(0, rise) * 24);
+        }
+
+        // The boot and articulated toe use parallel leg chains on the MMD rig.
+        struct LegJoint
+        {
+            public Bone driver, deform;
+
+            public readonly void Rotate(Transform root, float pitch)
+            {
+                driver.Rotate(root, pitch);
+                deform.Rotate(root, pitch);
+            }
         }
 
         readonly struct Bone

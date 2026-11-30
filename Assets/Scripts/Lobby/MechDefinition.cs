@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Kiva.Core;
 
 namespace Kiva.Lobby
 {
@@ -16,13 +17,26 @@ namespace Kiva.Lobby
             public Transform Visual => visual;
         }
 
+        [Serializable]
+        internal struct StopTravel
+        {
+            public AnimationClip clip;
+            // Cumulative forward distance in metres, sampled at the clip's frame rate.
+            public float[] distance;
+        }
+
         [SerializeField] string title, role;
-        [SerializeField] Transform[] hull;
-        [SerializeField] Mount[] mounts;
+        [SerializeField] Transform[] hull = Array.Empty<Transform>();
+        [SerializeField] Mount[] mounts = Array.Empty<Mount>();
         [SerializeField] Vector2 viewAngles;
         [SerializeField] Texture2D profileMarks;
         [SerializeField] string designation;
         [SerializeField] string overviewEntrance, overviewIdle, voiceFolder, introductionVoice;
+        [SerializeField] string assetFolder = "Vermilion", actionPrefix = "a_actor_azrila_", swordPath = "Modules/SunderedPrince";
+        [SerializeField] Vector4[] swordStrikeTimings = Array.Empty<Vector4>();
+        [SerializeField] Vector4 swordDashTiming, swordAirTiming;
+        [SerializeField] Vector2[] forwardDodgeTravel = Array.Empty<Vector2>(), backDodgeTravel = Array.Empty<Vector2>();
+        [SerializeField] StopTravel[] groundStops = Array.Empty<StopTravel>();
         [Header("总览展示数据")]
         [SerializeField, Range(1, 6)] int rarity = 6;
         [SerializeField, Min(1)] int level = 1;
@@ -42,6 +56,18 @@ namespace Kiva.Lobby
         public string OverviewIdle => overviewIdle;
         public string VoiceFolder => voiceFolder;
         public string IntroductionVoice => introductionVoice;
+        internal string AssetFolder => assetFolder;
+        internal string ActionPrefix => actionPrefix;
+        internal Vector4[] SwordStrikeTimings => swordStrikeTimings;
+        internal Vector4 SwordDashTiming => swordDashTiming;
+        internal Vector4 SwordAirTiming => swordAirTiming;
+        internal Vector2[] ForwardDodgeTravel => forwardDodgeTravel;
+        internal Vector2[] BackDodgeTravel => backDodgeTravel;
+        internal StopTravel[] GroundStops => groundStops;
+        internal ModuleDefinition Sword => Resources.Load<ModuleDefinition>(swordPath);
+        internal GameObject CharacterModel => Resources.Load<GameObject>(assetFolder + "/Model");
+        internal static MechDefinition Selected => string.IsNullOrEmpty(GameSettings.Current.activeMech)
+            ? null : Resources.Load<MechDefinition>("Mechs/" + GameSettings.Current.activeMech);
         public int Rarity => rarity;
         public int Level => level;
         public int Promotion => promotion;

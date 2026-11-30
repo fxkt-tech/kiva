@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using Kiva.Core;
+using Kiva.Lobby;
 using Kiva.Player;
 using Kiva.Portals;
 using Kiva.UI;
@@ -25,6 +26,9 @@ namespace Kiva.Workshop
         PlacementAim aim;
         WorkshopGear gear;
         bool paused, checkpoint, finished;
+        bool swordEquipped, swordSelected;
+        ModuleDefinition swordModule;
+        SwordPracticeTarget swordTarget;
         Action finish;
         Action<bool> pauseChanged;
 
@@ -38,6 +42,11 @@ namespace Kiva.Workshop
             geometry = new WorkshopGeometry(stage);
             placement = new WorkshopPlacement(transform, windows, devices);
             motor.Bind(placement.Portals);
+            var profile = MechDefinition.Selected;
+            swordModule = profile && profile.CharacterModel ? profile.Sword :
+                Resources.Load<ModuleDefinition>(ModuleDefinition.SunderedPrincePath);
+            swordEquipped = swordModule && GameSettings.Current.IsSwordEquipped(swordModule.name);
+            if (swordEquipped) swordTarget = SwordPracticeTarget.Create(transform);
         }
 
         public void Begin()
@@ -58,6 +67,7 @@ namespace Kiva.Workshop
             preview.gameObject.SetActive(false);
             geometry.ResetBricks();
             gear = current.startingGear | (checkpoint ? current.supplyGear : WorkshopGear.None);
+            SelectSword(false);
             selected = WorkshopTool.Gun;
             if (!WorkshopToolSpec.Owned(gear, 0))
                 Cycle(1);
@@ -65,6 +75,7 @@ namespace Kiva.Workshop
             Transform spawn = checkpoint ? layout.Checkpoint : layout.Spawn;
             Physics.SyncTransforms();
             motor.Spawn(spawn.position, spawn.eulerAngles.y, checkpoint ? 8 : -4);
+            if (swordTarget) swordTarget.ResetAt(spawn, swordModule.PracticeDistance);
             Physics.SyncTransforms();
             Restarted?.Invoke();
             if (WorkshopToolSpec.Owned(gear, (int)selected))
@@ -82,9 +93,11 @@ namespace Kiva.Workshop
             bool changed = value != paused;
             paused = value;
             PauseService.SetPaused(value);
-            motor.StopInput();
+            motor.StopInput(cancelActions: false);
             if (value)
+            {
                 preview.gameObject.SetActive(false);
+            }
             hud.Hint("", 0);
             if (!changed)
                 return;
@@ -96,6 +109,7 @@ namespace Kiva.Workshop
 
         void OnDisable()
         {
+            if (swordSelected && motor) motor.CancelSwordAttack();
             paused = false;
             if (PauseService.InSession) PauseService.EndSession();
         }
@@ -121,6 +135,13 @@ namespace Kiva.Workshop
             }
         }
 
+        void SelectSword(bool value)
+        {
+            swordSelected = motor.SelectSword(value, swordTarget);
+            if (swordSelected) hud.SwordSelected(swordModule.Title);
+            else if (WorkshopToolSpec.Owned(gear, (int)selected)) hud.Selected(selected);
+        }
+
         void Update()
         {
             if (paused || !WorkshopInput.Read(out var input, motor.JetpackPowered))
@@ -133,6 +154,7 @@ namespace Kiva.Workshop
 
         public void ApplyInput(WorkshopInput input)
         {
+            if (paused || finished) return;
             if (input.restart)
                 checkpoint = false;
             if (input.restart || input.retry)
@@ -143,9 +165,24 @@ namespace Kiva.Workshop
             motor.InputFrame(input);
             for (int i = 0; i < 3; i++)
                 if ((input.selectMask & (1 << i)) != 0)
+                {
+                    if (swordSelected && WorkshopToolSpec.Owned(gear, i)) SelectSword(false);
                     Select(i);
+                }
+            if (swordEquipped && (input.selectMask & 8) != 0 && !swordSelected)
+                SelectSword(true);
             if (input.cycle != 0)
+            {
+                if (swordSelected) SelectSword(false);
                 Cycle(input.cycle);
+            }
+            if (motor.ShowingSword)
+            {
+                if (swordSelected && input.primary) motor.AttackWithSword();
+                aim = default;
+                PaintAim();
+                return;
+            }
             bool primary = input.primary, secondary = input.secondary;
             int slot = WorkshopToolSpec.For(selected).slot;
             if (selected == WorkshopTool.Gun && secondary)
@@ -175,6 +212,12 @@ namespace Kiva.Workshop
 
         void PaintAim()
         {
+            if (motor.ShowingSword)
+            {
+                preview.gameObject.SetActive(false);
+                hud.PaintSword(gear, placement.Portals.Open(0), placement.Portals.Open(1), motor.JetpackPowered, motor.JetpackHighThrust, swordSelected);
+                return;
+            }
             preview.Show(motor.Eyes, selected, aim);
             hud.Paint(selected, gear, aim.Valid, placement.Portals.Open(0), placement.Portals.Open(1), motor.JetpackPowered, motor.JetpackHighThrust);
         }
@@ -198,6 +241,7 @@ namespace Kiva.Workshop
                 checkpoint = true;
                 gear |= current.supplyGear;
                 motor.Equip(gear);
+                if (swordSelected) SelectSword(true);
                 if (!WorkshopToolSpec.Owned(gear, (int)selected))
                     Cycle(1);
                 hud.Hint(current.supplyHint, 7);
@@ -205,6 +249,7 @@ namespace Kiva.Workshop
             if (layout.Exit && wasGrounded && motor.Grounded && layout.Exit.Contains(at))
             {
                 finished = true;
+                motor.CancelSwordAttack();
                 finish?.Invoke();
             }
         }
@@ -214,7 +259,7 @@ namespace Kiva.Workshop
             motor.Pose();
             if (!paused && !finished && hud && hud.isActiveAndEnabled)
             {
-                aim = WorkshopToolSpec.Owned(gear, (int)selected)
+                aim = !motor.ShowingSword && WorkshopToolSpec.Owned(gear, (int)selected)
                     ? AlternatePortal(Aim(WorkshopToolSpec.For(selected).slot)) : default;
                 PaintAim();
             }

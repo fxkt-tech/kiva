@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using Kiva.Core;
@@ -93,8 +94,10 @@ namespace Kiva.Lobby
         void OpenModules()
         {
             if (!home.interactable) return;
+            var swords = Resources.LoadAll<ModuleDefinition>("Modules").Where(module => module.CanEquipSword);
+            var catalog = moduleCatalog.Concat(swords).Distinct().ToArray();
             ShowHome(false);
-            LobbyModulePage.OpenList(transform, moduleCatalog, lobbyGlyphs, () =>
+            LobbyModulePage.OpenList(transform, catalog, lobbyGlyphs, () =>
             {
                 ShowHome(true);
                 NightUi.Focus(modules);
@@ -105,10 +108,19 @@ namespace Kiva.Lobby
         {
             if (!home.interactable || !currentMech) return;
             ShowHome(false);
-            LobbyMechPage.Open(transform, currentMech, lobbyGlyphs, () =>
+            var mech = MechDefinition.Selected;
+            if (!mech || !mech.CharacterModel) mech = currentMech;
+            var choices = Resources.LoadAll<MechDefinition>("Mechs").Prepend(currentMech)
+                .Where(item => item != mech && item.CharacterModel).Distinct().ToArray();
+            LobbyMechPage.Open(transform, mech, lobbyGlyphs, () =>
             {
                 ShowHome(true);
                 NightUi.Focus(mechs);
+            }, choices, selected =>
+            {
+                GameSettings.Current.activeMech = selected == currentMech ? null : selected.name;
+                GameSettings.Current.Save();
+                OpenMech();
             });
         }
 

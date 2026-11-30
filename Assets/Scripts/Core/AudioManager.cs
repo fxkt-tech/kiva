@@ -60,7 +60,7 @@ namespace Kiva.Core
 
         AudioSource CreateSource(AudioMixerGroup group, bool loop) => CreateSource(gameObject, group, loop);
 
-        internal AudioSource CreateVoicePreview(GameObject owner) => CreateSource(owner, voiceGroup, false);
+        internal AudioSource CreateCharacterVoice(GameObject owner) => CreateSource(owner, voiceGroup, false);
 
         static AudioSource CreateSource(GameObject owner, AudioMixerGroup group, bool loop)
         {

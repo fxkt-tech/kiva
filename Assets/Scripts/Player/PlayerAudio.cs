@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Audio;
+using Kiva.Core;
 using Kiva.Workshop;
 
 namespace Kiva.Player
@@ -28,10 +30,15 @@ namespace Kiva.Player
         AudioSource source, airflow, rubbing;
         MovementClips[] original;
         AudioClip[] takeoffCloth, landingCloth;
+        AudioClip[] takeoffVoice, landingVoice;
+        AudioSource jumpVoice;
+        string movementVoiceFolder;
+        readonly Dictionary<string, AudioClip[]> movementVoices = new();
         Vector3 previousPosition;
         float distance;
         bool wasGrounded;
         int step;
+        int voiceVariant;
 
         void Awake()
         {
@@ -53,6 +60,8 @@ namespace Kiva.Player
             }
             takeoffCloth = Resources.LoadAll<AudioClip>(OriginalMovement + "Cloth/Takeoff");
             landingCloth = Resources.LoadAll<AudioClip>(OriginalMovement + "Cloth/Landing");
+            takeoffVoice = Resources.LoadAll<AudioClip>(OriginalMovement + "Chinese/Jump");
+            landingVoice = Resources.LoadAll<AudioClip>(OriginalMovement + "Chinese/Land");
         }
 
         internal static AudioSource CreateVoice(GameObject owner, AudioMixerGroup group, AudioClip loop = null)
@@ -75,13 +84,42 @@ namespace Kiva.Player
             distance = 0;
         }
 
+        internal AudioSource CreateSfxSource(GameObject owner) => CreateVoice(owner, sfxGroup);
+
         public void ResetMovement()
         {
             ResetStride();
             source.Stop();
             rubbing.Stop();
             airflow.Stop();
+            if (jumpVoice) jumpVoice.Stop();
             airflow.volume = 0;
+        }
+
+        internal void PlayJumpVoice(bool landed)
+        {
+            PlayMovementVoice(landed ? landingVoice : takeoffVoice);
+        }
+
+        internal void BindMovementVoice(string folder)
+        {
+            movementVoiceFolder = folder;
+            movementVoices.Clear();
+        }
+
+        internal void PlayMovementVoice(string cue)
+        {
+            if (movementVoiceFolder == null) return;
+            if (!movementVoices.TryGetValue(cue, out var clips))
+                movementVoices[cue] = clips = Resources.LoadAll<AudioClip>(movementVoiceFolder + cue);
+            PlayMovementVoice(clips);
+        }
+
+        void PlayMovementVoice(AudioClip[] clips)
+        {
+            if (clips.Length == 0 || !AudioManager.Instance) return;
+            if (!jumpVoice) jumpVoice = AudioManager.Instance.CreateCharacterVoice(gameObject);
+            jumpVoice.PlayOneShot(clips[(voiceVariant++ & int.MaxValue) % clips.Length], .84f);
         }
 
         public void Air(float speed, float dt)

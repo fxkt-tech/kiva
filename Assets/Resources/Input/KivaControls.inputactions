@@ -115,6 +115,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "Sword",
+                    "type": "Button",
+                    "id": "294294da-4f2e-45d1-8328-eaf38ad65dc6",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "CycleScroll",
                     "type": "PassThrough",
                     "id": "fc14093b-8d39-4a29-9429-045689ad30b0",
@@ -488,6 +497,28 @@
                     "processors": "",
                     "groups": "Gamepad",
                     "action": "Tool3",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "03d8dc0f-5e32-43b1-be17-cc1ce2b29e15",
+                    "path": "<Keyboard>/4",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Sword",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "26a09069-dce0-401d-b6c3-b5dc56d7e05d",
+                    "path": "<Gamepad>/dpad/down",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Gamepad",
+                    "action": "Sword",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

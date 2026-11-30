@@ -21,6 +21,24 @@ namespace Kiva.Core
         public bool flightCamera = true;
         public float masterVolume = 85, musicVolume = 65, uiVolume = 75, sfxVolume = 85, voiceVolume = 85;
         public string lobbyTrack;
+        public bool sunderedPrinceEquipped;
+        public string activeMech;
+        public string[] equippedSwords = Array.Empty<string>();
+
+        internal bool IsSwordEquipped(string id) => id == "SunderedPrince"
+            ? sunderedPrinceEquipped : Array.IndexOf(equippedSwords ?? Array.Empty<string>(), id) >= 0;
+
+        internal void ToggleSword(string id)
+        {
+            if (id == "SunderedPrince") sunderedPrinceEquipped = !sunderedPrinceEquipped;
+            else
+            {
+                var swords = new List<string>(equippedSwords ?? Array.Empty<string>());
+                if (!swords.Remove(id)) swords.Add(id);
+                equippedSwords = swords.ToArray();
+            }
+            Save();
+        }
 
         static readonly Vector2Int DefaultResolutionLimit = new Vector2Int(2560, 1440);
         internal static readonly (string name, Vector2Int size)[] ResolutionPresets = {

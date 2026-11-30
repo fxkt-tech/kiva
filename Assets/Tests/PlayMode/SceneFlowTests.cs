@@ -12,6 +12,7 @@ using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Kiva.Core;
 using Kiva.Lobby;
+using Kiva.Player;
 using Kiva.UI;
 using Kiva.Workshop;
 using Object = UnityEngine.Object;
@@ -68,6 +69,25 @@ namespace Kiva.Tests
         {
             Time.timeScale = 1;
             yield return Until(() => !UIManager.Instance || !UIManager.Instance.Transitioning, "转场结束");
+        }
+
+        [UnityTest]
+        public IEnumerator CarriedToolsStayOffTheCharacterEvenInFlight()
+        {
+            yield return EnterLevel(0);
+            var motor = Find<WorkshopMotor>();
+            Renderer[] VisibleParts() => motor.GetComponentsInChildren<Renderer>().Where(r => r.enabled).ToArray();
+
+            motor.Equip(WorkshopGear.None);
+            var character = VisibleParts();
+            Assert.That(character, Is.Not.Empty);
+            motor.Equip(WorkshopGear.All);
+            Assert.That(VisibleParts(), Is.EquivalentTo(character));
+
+            motor.InputFrame(new WorkshopInput { jetpackPressed = true, ascendHeld = true });
+            yield return Until(() => motor.JetpackPowered && motor.Body.linearVelocity.y > 1f, "背包点火升空");
+            yield return null;
+            Assert.That(VisibleParts(), Is.EquivalentTo(character));
         }
 
         [UnityTest]

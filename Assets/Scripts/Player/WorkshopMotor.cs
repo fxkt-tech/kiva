@@ -9,18 +9,25 @@ namespace Kiva.Player
     public sealed class WorkshopMotor : MonoBehaviour
     {
         public const float BirdScale = .68f, HalfHeight = .60f * BirdScale;
-        public const float WalkSpeed = 2.1f, GroundSpeed = 4.8f, JumpHeight = .9f, GroundAcceleration = 27f;
+        // Walk speed matches the planted-foot travel on the retargeted rig at 1x.
+        public const float WalkSpeed = 1.45f, GroundSpeed = 4.8f, JumpHeight = .9f, GroundAcceleration = 27f;
+        const float FacingSmoothTime = .09f;
+        const float DiveSpeed = 9f;
+        const float MaxWindupRise = 1.2f;
         const float EyeOffset = .90f * BirdScale - HalfHeight;
         public Camera Eyes { get; private set; }
         public Rigidbody Body { get; private set; }
         public bool Grounded { get; private set; }
         public bool JetpackPowered => jetpack.Powered;
         public bool JetpackHighThrust => jetpack.HighThrust;
+        internal bool ShowingSword => bird.ShowingSword;
         public float Yaw { get; private set; }
+        public float FacingYaw { get; private set; }
         public Vector3 ToolOrigin => ViewCenter(Time.inFixedTimeStep) + Vector3.up * EyeOffset;
         float pitch, roll;
+        float targetFacingYaw, facingYawVelocity;
         float footRadius;
-        bool jump, steerJump;
+        bool jump, steerJump, walking, hadGroundInput;
         Vector2 movement;
         Vector3 exitStart;
         public bool CrossedThisStep { get; private set; }
@@ -29,13 +36,13 @@ namespace Kiva.Player
         double exitTick = double.NegativeInfinity;
         [SerializeField] VermilionBird bird;
         [SerializeField] RocketPack jetpack;
-        [SerializeField] GameObject gun;
         WorkshopPortals portals;
         PlayerAudio movementAudio;
         FlightView flightView;
         WorkshopCamera followCamera;
         Transform listenerAnchor;
         Vector3 previousVelocity;
+        readonly GroundMobility mobility = new GroundMobility();
         RaycastHit groundSound;
         bool wasBoosting;
         float nextImpact, nextScrape;
@@ -44,6 +51,8 @@ namespace Kiva.Player
         {
             portals = pair;
             movementAudio = GetComponent<PlayerAudio>();
+            bird.BindGroundMotion(movementAudio);
+            if (bird.Profile) mobility.BindDodgeTravel(bird.Profile.ForwardDodgeTravel, bird.Profile.BackDodgeTravel);
             Body = GetComponent<Rigidbody>();
             footRadius = GetComponent<CapsuleCollider>().radius;
             Eyes = GetComponentInChildren<Camera>(true);
@@ -62,7 +71,34 @@ namespace Kiva.Player
         public void Equip(WorkshopGear inventory)
         {
             jetpack.gameObject.SetActive((inventory & WorkshopGear.Jetpack) != 0);
-            gun.SetActive((inventory & WorkshopGear.Gun) != 0);
+        }
+
+        internal bool SelectSword(bool selected, SwordPracticeTarget target)
+        {
+            if (mobility.Sprinting && selected != bird.ShowingSword)
+            {
+                mobility.Cancel();
+                bird.CancelGroundMove();
+            }
+            return bird.SelectSword(selected, movementAudio, target);
+        }
+
+        internal void AttackWithSword()
+        {
+            if (jetpack.Powered || mobility.Dodging) return;
+            if (!Grounded || steerJump)
+            {
+                if (bird.BeginAirAttack()) mobility.Cancel();
+                return;
+            }
+            bool rush = mobility.Sprinting;
+            mobility.Cancel();
+            bird.Attack(rush);
+        }
+
+        internal void CancelSwordAttack()
+        {
+            if (bird) bird.CancelAttack();
         }
 
         public void Spawn(Vector3 feet, float heading, float tilt)
@@ -70,11 +106,13 @@ namespace Kiva.Player
             Body.position = feet + Vector3.up * (HalfHeight + .035f);
             transform.position = Body.position;
             Body.linearVelocity = Body.angularVelocity = Vector3.zero;
-            Yaw = heading;
+            Yaw = FacingYaw = targetFacingYaw = heading;
+            facingYawVelocity = 0;
             pitch = tilt;
             roll = 0;
             exitTick = double.NegativeInfinity;
             Grounded = steerJump = false;
+            hadGroundInput = false;
             groundSound = default;
             flightView.Clear();
             followCamera.Reset();
@@ -84,16 +122,24 @@ namespace Kiva.Player
             movementAudio.ResetMovement();
             jetpack.ShutDown();
             StopInput();
+            mobility.Reset();
             bird.ResetMotion();
-            bird.Face(Yaw);
+            bird.Face(FacingYaw);
             Look();
         }
 
-        public void StopInput()
+        public void StopInput(bool cancelActions = true)
         {
             movement = Vector2.zero;
+            walking = false;
             jump = false;
             jetpack.ClearControls();
+            if (cancelActions)
+            {
+                mobility.Cancel();
+                bird.CancelGroundMove();
+            }
+            else mobility.ClearPending();
         }
 
         public void InputFrame(WorkshopInput input)
@@ -101,13 +147,34 @@ namespace Kiva.Player
             Yaw += input.turn.x;
             pitch = Mathf.Clamp(pitch + input.turn.y, -89, 89);
             roll = Mathf.MoveTowards(roll, 0, 240 * Time.deltaTime);
-            movement = input.movement;
+            movement = bird.AttackLocksMovement ? Vector2.zero : input.movement;
+            if (movement.sqrMagnitude > .01f) walking = input.walkHeld;
+            var direction = CameraRelative(input.movement);
             if (jetpack.isActiveAndEnabled)
                 jetpack.InputFrame(input, Quaternion.Euler(pitch, Yaw, roll));
-            if (input.spacePressed && Grounded && !jetpack.Powered)
+            if (jetpack.Powered) mobility.Cancel();
+            else
+            {
+                float dodgeFacing = bird.Profile ? FacingYaw : targetFacingYaw;
+                var cue = mobility.Input(input, Grounded && !steerJump, bird.AttackLocksMovement, direction, dodgeFacing, Time.timeAsDouble);
+                if (cue != GroundMove.None) bird.BeginGroundMove(cue);
+                else if (Grounded && GroundMobility.HasMoveInput(movement)) bird.ResumeGroundMovement(mobility.Dodging);
+                if (cue is GroundMove.DodgeForward or GroundMove.DodgeBack)
+                {
+                    FacingYaw = targetFacingYaw = mobility.DodgeYaw;
+                    facingYawVelocity = 0;
+                }
+            }
+            if (!mobility.Dodging && !bird.AttackLocksMovement && movement.sqrMagnitude > .01f)
+                targetFacingYaw = Heading(direction);
+            if (input.spacePressed && Grounded && !jetpack.Powered && (!bird.Profile || !bird.AttackLocksMovement))
                 jump = true;
             Look(Time.inFixedTimeStep);
         }
+
+        Vector3 CameraRelative(Vector2 input) => Quaternion.Euler(0, Yaw, 0) * new Vector3(input.x, 0, input.y);
+
+        static float Heading(Vector3 direction) => Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
 
         public void Step()
         {
@@ -119,9 +186,18 @@ namespace Kiva.Player
                 && ground.normal.y >= minGroundNormalY && Vector3.Dot(velocity, ground.normal) <= .15f
                 && ground.distance <= HalfHeight + groundMargin + footRadius * (1f / ground.normal.y - 1f);
             groundSound = Grounded ? ground : default;
-            var walk = Quaternion.Euler(0, Yaw, 0) * new Vector3(movement.x, 0, movement.y);
+            if (jetpack.Powered) mobility.Cancel();
+            else if (!Grounded) mobility.StopDodge();
+            var walk = CameraRelative(movement);
+            bool normalGait = Grounded && !jump && !jetpack.Powered && !mobility.Dodging &&
+                !mobility.Sprinting && !bird.Attacking;
+            bool moving = movement.sqrMagnitude > .01f;
+            float? stopSpeed = bird.StepGroundStop(normalGait && !moving, hadGroundInput,
+                Vector3.ProjectOnPlane(velocity, ground.normal).magnitude, Time.fixedDeltaTime);
+            hadGroundInput = normalGait && moving;
             if (jetpack.Powered)
             {
+                if (bird.AirAttacking) bird.CancelAttack();
                 steerJump = false;
                 movementAudio.ResetStride();
                 var look = Quaternion.Euler(pitch, Yaw, roll);
@@ -136,8 +212,9 @@ namespace Kiva.Player
             else
             {
                 movementAudio.Sample(Body.position, ground, Grounded,
-                    !bird.HasAuthoredGait && movement.sqrMagnitude > .001f, Grounded && jump);
-                velocity = WalkOrJump(velocity, walk, ground.normal);
+                    !bird.HasAuthoredGait && movement.sqrMagnitude > .001f, Grounded && jump && !mobility.Dodging);
+                velocity = mobility.Dodging ? mobility.DriveDodge(velocity, ground.normal, Time.fixedDeltaTime) :
+                    WalkOrJump(velocity, walk, ground.normal, stopSpeed);
             }
             wasBoosting = jetpack.Boosting;
             jump = false;
@@ -145,7 +222,7 @@ namespace Kiva.Player
             CrossPortal(velocity);
         }
 
-        Vector3 WalkOrJump(Vector3 velocity, Vector3 walk, Vector3 normal)
+        Vector3 WalkOrJump(Vector3 velocity, Vector3 walk, Vector3 normal, float? stopSpeed)
         {
             if (Grounded)
             {
@@ -153,28 +230,54 @@ namespace Kiva.Player
                 // A capsule rides higher above a slope. Drive along its support plane
                 // so climbing a ramp does not count as launching into the air.
                 var along = Vector3.ProjectOnPlane(velocity, normal);
-                var target = Vector3.ProjectOnPlane(walk, normal).normalized * (walk.magnitude * GroundSpeed);
+                if (stopSpeed.HasValue)
+                {
+                    var forward = Quaternion.Euler(0, targetFacingYaw, 0) * Vector3.forward;
+                    return velocity - along + Vector3.ProjectOnPlane(forward, normal).normalized * stopSpeed.Value;
+                }
+                float speed = MovementSpeed();
+                var target = Vector3.ProjectOnPlane(walk, normal).normalized * (walk.magnitude * speed);
                 velocity += Vector3.MoveTowards(along, target, GroundAcceleration * Time.fixedDeltaTime) - along;
                 if (jump)
                 {
-                    bird.BeginJump(along.magnitude);
+                    bird.BeginJump(along.magnitude, mobility.Sprinting);
                     velocity.y = Mathf.Sqrt(2 * JumpHeight * Mathf.Abs(Physics.gravity.y));
                     steerJump = true;
                 }
             }
+            else if (bird.AirAttacking)
+            {
+                var horizontal = Vector3.ProjectOnPlane(velocity, Vector3.up);
+                var along = Vector3.MoveTowards(horizontal, Vector3.zero, GroundAcceleration * Time.fixedDeltaTime);
+                if (bird.AirWindingUp && bird.SuspendsAirWindup)
+                {
+                    // Keep the authored windup in the air until the weapon starts its downward stroke.
+                    along.y = Mathf.Clamp(velocity.y, 0, MaxWindupRise);
+                    Body.AddForce(-Physics.gravity, ForceMode.Acceleration);
+                }
+                else if (bird.Diving) along.y = Mathf.Min(velocity.y, -DiveSpeed);
+                else along.y = velocity.y;
+                velocity = along;
+            }
             else if (steerJump && movement.sqrMagnitude > .01f)
             {
                 var horizontal = new Vector3(velocity.x, 0, velocity.z);
-                velocity += Vector3.MoveTowards(horizontal, walk * GroundSpeed, 12 * Time.fixedDeltaTime) - horizontal;
+                float speed = MovementSpeed();
+                velocity += Vector3.MoveTowards(horizontal, walk * speed, 12 * Time.fixedDeltaTime) - horizontal;
             }
             return velocity;
         }
+
+        float MovementSpeed() => mobility.Sprinting ? GroundMobility.SprintSpeed : GroundSpeed;
 
         void CrossPortal(Vector3 velocity)
         {
             CrossedThisStep = portals.Crossing(Body.position + Vector3.up * EyeOffset, velocity, out var point, out var turn, out var after, out float overshoot, true);
             if (!CrossedThisStep)
                 return;
+            if (bird.AirAttacking) bird.CancelAttack();
+            mobility.Cancel();
+            bird.CancelGroundMove();
             movementAudio.ResetStride();
             EntryCenter = Body.position - velocity * overshoot;
             exitStart = point - Vector3.up * EyeOffset;
@@ -191,11 +294,23 @@ namespace Kiva.Player
             var flat = Vector3.ProjectOnPlane(f, Vector3.up);
             if (flat.sqrMagnitude < .000001f)
                 flat = Vector3.Cross(rotated * Vector3.right, Vector3.up);
-            Yaw = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
+            Yaw = Heading(flat);
+            FacingYaw = PortalFacingYaw(turn, FacingYaw);
+            targetFacingYaw = PortalFacingYaw(turn, targetFacingYaw);
+            facingYawVelocity = 0;
             roll = Vector3.SignedAngle(Quaternion.Euler(pitch, Yaw, 0) * Vector3.up, rotated * Vector3.up, f);
             followCamera.Reset();
             Look(physics: true);
-            bird.Face(Yaw);
+            bird.Face(FacingYaw);
+        }
+
+        static float PortalFacingYaw(Quaternion turn, float yaw)
+        {
+            var actorTurn = turn * Quaternion.Euler(0, yaw, 0);
+            var forward = Vector3.ProjectOnPlane(actorTurn * Vector3.forward, Vector3.up);
+            if (forward.sqrMagnitude < .000001f)
+                forward = Vector3.Cross(actorTurn * Vector3.right, Vector3.up);
+            return Heading(forward);
         }
 
         Vector3 ViewCenter(bool physics)
@@ -248,9 +363,21 @@ namespace Kiva.Player
             float interpolation = (float)((Time.timeAsDouble - Time.fixedTimeAsDouble) / Time.fixedDeltaTime);
             flightView.Advance(previousVelocity, velocity, interpolation, dt);
             Look(dt: dt);
-            bird.Pose(velocity, Yaw, Grounded && !steerJump, dt, jetpack.Powered);
-            if (!CrossedThisStep && groundSound.collider && bird.StepSound != Footfall.None)
-                movementAudio.StepSound(groundSound, bird.StepSound);
+            if (dt > 0)
+            {
+                if (bird.AttackLocksMovement)
+                {
+                    FacingYaw = targetFacingYaw;
+                    facingYawVelocity = 0;
+                }
+                else
+                    FacingYaw = Mathf.SmoothDampAngle(FacingYaw, targetFacingYaw, ref facingYawVelocity,
+                        FacingSmoothTime, Mathf.Infinity, dt);
+                bird.Pose(velocity, FacingYaw, Grounded && !steerJump, dt, jetpack.Powered, mobility.Sprinting,
+                    groundSound, walking, movement.sqrMagnitude > .01f);
+                if (!CrossedThisStep && groundSound.collider && bird.StepSound != Footfall.None)
+                    movementAudio.StepSound(groundSound, bird.StepSound);
+            }
             jetpack.Pose(dt);
         }
 
@@ -261,6 +388,18 @@ namespace Kiva.Player
         {
             if (!Eyes || CrossedThisStep || collision.contactCount == 0)
                 return;
+            if (mobility.Dodging)
+            {
+                for (int i = 0; i < collision.contactCount; i++)
+                {
+                    var normal = collision.GetContact(i).normal;
+                    if (normal.y < .62f && Vector3.Dot(normal, mobility.DodgeDirection) < -.35f)
+                    {
+                        mobility.StopDodge();
+                        break;
+                    }
+                }
+            }
             float now = Time.fixedTime;
             if (now < nextImpact && now < nextScrape)
                 return;

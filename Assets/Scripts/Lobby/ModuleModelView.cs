@@ -25,11 +25,15 @@ namespace Kiva.Lobby
         Vector3 portraitCenter;
         VermilionModel portraitModel;
         GameObject animatedModel;
+        MechDefinition character;
+        Transform previewSword;
+        bool showSword, swordStartsVisible;
+        float swordChangeTime;
         Transform[] joints;
         (Vector3 position, Quaternion rotation, Vector3 scale)[] restPose;
         AnimationClip playing, idle;
         double started;
-        bool looping, covered;
+        bool looping, covered, previewingAction;
 
         public bool HasCharacterPortrait => animatedModel;
 
@@ -43,14 +47,15 @@ namespace Kiva.Lobby
 
         public void Show(MechDefinition mech, RectTransform shadow)
         {
+            character = mech;
             image = GetComponent<RawImage>();
             groundShadow = shadow;
-            var replacement = mech.Designation == "VERMILION" ? VermilionModel.Load() : null;
+            var replacement = mech.CharacterModel;
             SetUp(mech.Title, mech.HullMeshes(), new Vector2(180, 0), replacement);
             if (!HasCharacterPortrait || !view) return;
             var entrance = LoadClip(mech.OverviewEntrance);
             idle = LoadClip(mech.OverviewIdle);
-            if (CanPlay(entrance)) Play(entrance);
+            if (CanPlay(entrance)) StartPlayback(entrance, false);
             else StartIdle();
         }
 
@@ -201,17 +206,43 @@ namespace Kiva.Lobby
 
         public bool CanPlay(AnimationClip clip) => animatedModel && clip && clip.length > 0;
 
-        public void Play(AnimationClip clip)
+        public void Play(AnimationClip clip, bool loop = false, bool sword = false)
         {
             if (covered || !CanPlay(clip)) return;
-            StartPlayback(clip, false);
+            StartPlayback(clip, loop, sword: sword);
+            previewingAction = true;
+        }
+
+        internal void EndActionPreview()
+        {
+            if (previewingAction) StartIdle();
         }
 
         void StartIdle(double start = double.NaN) => StartPlayback(idle, true, start);
 
-        void StartPlayback(AnimationClip clip, bool loop, double start = double.NaN)
+        void StartPlayback(AnimationClip clip, bool loop, double start = double.NaN, bool sword = false)
         {
             RestorePose();
+            previewingAction = false;
+            showSword = sword && clip;
+            if (showSword && !previewSword)
+            {
+                var wrist = System.Array.Find(joints, joint => joint.name == "手首.R");
+                var definition = character.Sword;
+                if (wrist && definition && definition.ModelParts.Length > 0 && definition.ModelParts[0])
+                    previewSword = definition.AttachSword(wrist, LayerMask.NameToLayer("ModulePreview"));
+            }
+            swordStartsVisible = showSword;
+            swordChangeTime = float.PositiveInfinity;
+            if (showSword)
+                foreach (var marker in clip.events)
+                    if (marker.functionName == "WeaponVisible")
+                    {
+                        swordStartsVisible = marker.intParameter != 7;
+                        swordChangeTime = marker.time;
+                        break;
+                    }
+            if (previewSword) previewSword.gameObject.SetActive(swordStartsVisible);
             playing = CanPlay(clip) ? clip : null;
             looping = loop;
             started = start;
@@ -238,7 +269,10 @@ namespace Kiva.Lobby
                 if (!playing) return;
                 elapsed = now - started;
             }
-            playing.SampleAnimation(animatedModel, (float)(looping ? elapsed % playing.length : elapsed));
+            float time = (float)(looping ? elapsed % playing.length : elapsed);
+            if (showSword && previewSword)
+                previewSword.gameObject.SetActive(time < swordChangeTime ? swordStartsVisible : !swordStartsVisible);
+            playing.SampleAnimation(animatedModel, time);
         }
 
         void RestorePose()

@@ -15,6 +15,13 @@ namespace Kiva.UI
 
         public void Hint(string value, float seconds = 3) { hint.text = value; hintUntil = Time.unscaledTime + seconds; }
         public void Selected(WorkshopTool tool) { toolName.text = WorkshopToolSpec.For(tool).name; labelUntil = Time.unscaledTime + 1.2f; }
+        public void SwordSelected(string title) { toolName.text = title; labelUntil = Time.unscaledTime + 1.2f; }
+
+        public void PaintSword(WorkshopGear gear, bool first, bool second, bool powered, bool boosting, bool held)
+        {
+            Paint((WorkshopTool)(-1), gear, false, first, second, powered, boosting);
+            if (held) toolName.enabled = true;
+        }
 
         public void Paint(WorkshopTool tool, WorkshopGear gear, bool valid, bool first, bool second, bool powered, bool boosting)
         {

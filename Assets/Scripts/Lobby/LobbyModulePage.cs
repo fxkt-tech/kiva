@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using Kiva.Core;
 using Kiva.UI;
 using static Kiva.UI.NightUi;
 
@@ -139,6 +140,21 @@ namespace Kiva.Lobby
             TextRow(module.Category, 22, Ink, true);
             y += 6;
             TextRow(module.Description, 16, Secondary, false);
+            if (module.CanEquipSword)
+            {
+                y += 18;
+                var settings = GameSettings.Current;
+                Text caption = null;
+                string EquipText() => (settings.IsSwordEquipped(module.name) ? "卸下" : "装备") + module.Title;
+                var equip = ActionButton(content, "装备" + module.Title, 0, y, width, 38, Ink, () =>
+                {
+                    settings.ToggleSword(module.name);
+                    caption.text = EquipText();
+                }, EquipText(), ink: Paper);
+                caption = equip.GetComponentInChildren<Text>();
+                y += 46;
+                TextRow("装备后按 4 切换，按左键攻击。", 14, Secondary, false);
+            }
             if (module.Controls.Length > 0)
             {
                 y += 24;
