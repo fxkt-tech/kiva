@@ -324,7 +324,7 @@ namespace Kiva.Lobby
                 modelView.Play(Resources.Load<AnimationClip>($"{profile.AssetFolder}/{entry.path}"), entry.loop, entry.sword)))
                 return;
 
-            if (!modelView.HasCharacterPortrait || profile.Designation != "VERMILION")
+            if (!modelView.HasCharacterPortrait || profile.AssetFolder != "Vermilion")
             {
                 Words(actionList.content, "暂无动作", 0, 0, ListWidth, RowHeight, 13, Muted);
                 FinishList(actionList, RowHeight);

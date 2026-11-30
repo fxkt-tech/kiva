@@ -286,9 +286,19 @@ namespace Kiva.Tests
             var entry = lobby.GetComponentsInChildren<Button>().Single(b => b.name == "机型");
             entry.onClick.Invoke();
             var overview = Find<LobbyMechPage>();
-            Assert.That(Breadcrumb(overview), Is.EqualTo(new[] { "机型", "/", "朱雀" }));
+            Assert.That(Breadcrumb(overview), Is.EqualTo(new[] { "机型", "/", "余烬" }));
             var view = overview.GetComponentInChildren<ModuleModelView>();
-            yield return Until(() => view.GetComponent<RawImage>().texture is RenderTexture, "朱雀预览");
+            yield return Until(() => view.GetComponent<RawImage>().texture is RenderTexture, "余烬预览");
+            if (Resources.Load<TextAsset>("Vermilion/OverviewStudio"))
+            {
+                var model = Resources.Load<GameObject>("Vermilion/Model");
+                var materials = model.GetComponentInChildren<SkinnedMeshRenderer>().sharedMaterials;
+                var iris = materials.Single(m => m.name == "Ember_01");
+                Assert.That(iris.shader.name, Is.EqualTo("Kiva/Endfield Character"));
+                Assert.That(iris.GetTexture("_MatcapTex"), Is.Not.Null);
+                var armor = materials.Single(m => m.name == "Ember_10");
+                Assert.That(armor.GetTexture("_CharacterReflection"), Is.InstanceOf<Cubemap>());
+            }
             view.OnDrag(new PointerEventData(EventSystem.current) { delta = Vector2.right * 175 });
             yield return null;
             var texture = view.GetComponent<RawImage>().texture;

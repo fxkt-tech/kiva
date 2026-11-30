@@ -15,7 +15,8 @@ namespace Kiva.Lobby
         GameObject studio;
         Transform pivot;
         Camera view;
-        RenderTexture target;
+        RenderTexture target, portraitHdr;
+        CharacterOverviewStudio characterStudio;
         Vector3 extents;
         Vector2 angles;
         bool dirty;
@@ -75,6 +76,7 @@ namespace Kiva.Lobby
             {
                 portraitModel = new VermilionModel(Instantiate(replacement, assembly), layer);
                 animatedModel = portraitModel.Root.gameObject;
+                characterStudio = CharacterOverviewStudio.Load(character.AssetFolder, portraitModel.Root);
                 joints = animatedModel.GetComponentsInChildren<Transform>();
                 restPose = new (Vector3, Quaternion, Vector3)[joints.Length];
                 for (int i = 0; i < joints.Length; i++)
@@ -160,18 +162,18 @@ namespace Kiva.Lobby
             view.clearFlags = CameraClearFlags.SolidColor;
             view.backgroundColor = Color.clear;
             view.cullingMask = 1 << layer;
-            view.allowHDR = false;
+            view.allowHDR = characterStudio != null;
             view.useOcclusionCulling = false;
             var data = view.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = data.renderShadows = false;
             data.volumeLayerMask = 0;
-            if (portraitModel != null)
+            if (portraitModel != null && characterStudio == null)
             {
                 LightPart(new Vector3(-1.4f, 1.25f, -2.5f), new Color(1, .95f, .89f), 9, radius);
                 LightPart(new Vector3(2.1f, .75f, -2), new Color(.89f, .94f, 1), 4, radius);
                 LightPart(new Vector3(1.1f, 1.35f, 1.65f), new Color(1, .82f, .61f), 10, radius);
             }
-            else
+            else if (portraitModel == null)
             {
                 LightPart(new Vector3(-2, 2.8f, -3), Color.white, 12, radius);
                 LightPart(new Vector3(2.5f, .6f, -1.5f), new Color(.80f, .89f, 1), 5, radius);
@@ -289,7 +291,8 @@ namespace Kiva.Lobby
         {
             if (!view || covered) return;
             var pixelSize = image.rectTransform.rect.size * image.canvas.scaleFactor;
-            pixelSize *= Mathf.Min(1, 1536 / Mathf.Max(1, Mathf.Max(pixelSize.x, pixelSize.y)));
+            float limit = characterStudio != null ? Mathf.Min(4096, SystemInfo.maxTextureSize) : 1536;
+            pixelSize *= Mathf.Min(1, limit / Mathf.Max(1, Mathf.Max(pixelSize.x, pixelSize.y)));
             int width = Mathf.Max(128, Mathf.CeilToInt(pixelSize.x));
             int height = Mathf.Max(128, Mathf.CeilToInt(pixelSize.y));
             if (!target || width != target.width || height != target.height || !target.IsCreated())
@@ -298,10 +301,20 @@ namespace Kiva.Lobby
                 target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) {
                     name = "模型预览", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
                 };
-                target.antiAliasing = SystemInfo.GetRenderTextureSupportedMSAASampleCount(
+                target.antiAliasing = characterStudio != null ? 1 : SystemInfo.GetRenderTextureSupportedMSAASampleCount(
                     new RenderTextureDescriptor(width, height, RenderTextureFormat.ARGB32, 24) { msaaSamples = 4 });
                 target.Create();
-                image.texture = view.targetTexture = target;
+                if (characterStudio != null)
+                {
+                    portraitHdr = new RenderTexture(width, height, 24, RenderTextureFormat.ARGBHalf) {
+                        name = "角色总览 HDR", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
+                    };
+                    portraitHdr.antiAliasing = SystemInfo.GetRenderTextureSupportedMSAASampleCount(
+                        new RenderTextureDescriptor(width, height, RenderTextureFormat.ARGBHalf, 24) { msaaSamples = 4 });
+                    portraitHdr.Create();
+                }
+                image.texture = target;
+                view.targetTexture = portraitHdr ? portraitHdr : target;
                 view.aspect = (float)width / height;
                 dirty = true;
             }
@@ -309,7 +322,8 @@ namespace Kiva.Lobby
             if (dirty)
             {
                 pivot.localRotation = Quaternion.Euler(angles.y, 0, 0) * Quaternion.Euler(0, angles.x, 0);
-                if (groundShadow) FrameChassis();
+                if (characterStudio != null) characterStudio.Frame(view);
+                else if (groundShadow) FrameChassis();
                 else
                 {
                     // Keep even unusually long modules inside the square during free rotation.
@@ -325,7 +339,9 @@ namespace Kiva.Lobby
             {
                 SamplePose();
                 portraitModel?.UpdateFaceLighting();
-                RenderPipeline.SubmitRenderRequest(view, new UniversalRenderPipeline.SingleCameraRequest { destination = target });
+                characterStudio?.Light(view);
+                RenderPipeline.SubmitRenderRequest(view, new UniversalRenderPipeline.SingleCameraRequest { destination = view.targetTexture });
+                if (portraitHdr) characterStudio.Composite(portraitHdr, target);
             }
             finally
             {
@@ -361,6 +377,12 @@ namespace Kiva.Lobby
             if (!target) return;
             if (view) view.targetTexture = null;
             if (image) image.texture = null;
+            if (portraitHdr)
+            {
+                portraitHdr.Release();
+                Destroy(portraitHdr);
+                portraitHdr = null;
+            }
             target.Release();
             Destroy(target);
         }
@@ -375,6 +397,7 @@ namespace Kiva.Lobby
         void OnDestroy()
         {
             ReleaseTarget();
+            characterStudio?.Release();
             if (studio) Destroy(studio);
         }
     }

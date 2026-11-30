@@ -27,7 +27,8 @@ MonoBehaviour:
   m_RendererFeatures:
   - {fileID: 7728037277843947302}
   - {fileID: 1002}
-  m_RendererFeatureMap: 267fdd94f5803f6bea03000000000000
+  - {fileID: 1003}
+  m_RendererFeatureMap: 267fdd94f5803f6bea03000000000000eb03000000000000
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3
   m_PrepassLayerMask:
@@ -95,3 +96,29 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   m_Active: 1
   shader: {fileID: 4800000, guid: 3c9984704e7148bb89ce5727954ad427, type: 3}
+--- !u!114 &1003
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 6b3d386ba5cd94485973aee1479b272e, type: 3}
+  m_Name: Character outlines
+  m_EditorClassIdentifier:
+  m_Active: 1
+  settings:
+    passTag: Character outlines
+    Event: 300
+    filterSettings:
+      RenderQueueType: 0
+      LayerMask:
+        serializedVersion: 2
+        m_Bits: 2304
+      PassNames:
+      - EndfieldCharacterOutline
+    overrideMode: 0
+    overrideDepthState: 0
+    depthCompareFunction: 4
+    enableWrite: 0

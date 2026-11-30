@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7141bfa320ee472e8caadfc1cd5ae259, type: 3}
   m_Name: Vermilion
   m_EditorClassIdentifier: Kiva.Runtime::Kiva.Lobby.MechDefinition
-  title: 朱雀
+  title: 余烬
   role: 机动型
   hull:
   - {fileID: 6688239450912604910, guid: ebc58490a1b2b6845bbe10fd92dc063f, type: 3}
@@ -23,7 +23,7 @@ MonoBehaviour:
     visual: {fileID: 8985408983244177144, guid: ebc58490a1b2b6845bbe10fd92dc063f, type: 3}
   viewAngles: {x: 143, y: -9}
   profileMarks: {fileID: 6192944022281365145, guid: 3ec09c0df4889c045b40ea439d78fad6, type: 3}
-  designation: VERMILION
+  designation: EMBER
   overviewEntrance: Vermilion/Actions/a_actor_azrila_ui_overview_start
   overviewIdle: Vermilion/Actions/a_actor_azrila_ui_overview_loop
   voiceFolder: Vermilion/Voices/Chinese
