@@ -18,7 +18,7 @@ namespace Kiva.Lobby
         }
 
         [SerializeField] Vector3 cameraPosition, lookAt;
-        [SerializeField] float fieldOfView, nearClip, farClip;
+        [SerializeField] float fieldOfView, nearClip, farClip, portraitOffsetY;
         [SerializeField] Vector2 keyAngles;
         [SerializeField] float keyIntensity, ambientIntensity, shadowIntensity, rangeBias, indirectSpecular;
         [SerializeField] Color skinKey, surfaceShadow, skinShadow;
@@ -70,6 +70,13 @@ namespace Kiva.Lobby
             view.farClipPlane = farClip;
             view.transform.position = model.TransformPoint(cameraPosition);
             view.transform.rotation = Quaternion.LookRotation(model.TransformPoint(lookAt) - view.transform.position, model.up);
+            if (portraitOffsetY != 0)
+            {
+                view.ResetProjectionMatrix();
+                var projection = view.projectionMatrix;
+                projection.m12 -= 2 * portraitOffsetY;
+                view.projectionMatrix = projection;
+            }
         }
 
         public void Light(Camera view)
