@@ -45,14 +45,6 @@ namespace Kiva.Player
 
         static Vector3 Offset(Quaternion look, Vector3 recoil) => look * Shoulder + recoil * .45f;
 
-#if UNITY_EDITOR
-        public Vector3 PredictPosition(Vector3 focus, Quaternion look, Vector3 recoil, bool physics)
-        {
-            var offset = Offset(look, recoil);
-            return focus + offset * Mathf.Min(armFraction, Limit(focus, offset, physics));
-        }
-#endif
-
         float Limit(Vector3 start, Vector3 offset, bool physics)
         {
             float length = offset.magnitude;

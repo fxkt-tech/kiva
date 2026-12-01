@@ -327,29 +327,6 @@ namespace Kiva.Player
             listenerAnchor.SetPositionAndRotation(center + Vector3.up * EyeOffset, look);
         }
 
-#if UNITY_EDITOR
-        // The level generator needs to line up an immediate click with the camera pose
-        // that the requested turn will produce.
-        public Vector2 AimTurn(Vector3 point)
-        {
-            bool physics = Time.inFixedTimeStep;
-            var focus = followCamera.Focus(ViewCenter(physics), bird.CameraFocusHeight, physics);
-            float yaw = Yaw, tilt = pitch;
-            for (int i = 0; i < 24; i++)
-            {
-                var look = Quaternion.Euler(tilt, yaw, roll + flightView.Bank * .45f);
-                var direction = point - followCamera.PredictPosition(focus, look, flightView.Offset, physics);
-                float nextYaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
-                float nextTilt = Mathf.Clamp(-Mathf.Atan2(direction.y, new Vector2(direction.x, direction.z).magnitude) * Mathf.Rad2Deg, -89, 89);
-                if (Mathf.Abs(Mathf.DeltaAngle(yaw, nextYaw)) < .02f && Mathf.Abs(tilt - nextTilt) < .02f)
-                    break;
-                yaw = nextYaw;
-                tilt = nextTilt;
-            }
-            return new Vector2(Mathf.DeltaAngle(Yaw, yaw), tilt - pitch);
-        }
-#endif
-
         public void Pose()
         {
             float dt = Time.timeScale == 0 ? 0 : Time.deltaTime;

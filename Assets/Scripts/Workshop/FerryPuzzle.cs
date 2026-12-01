@@ -20,7 +20,6 @@ namespace Kiva.Workshop
         WorkshopPlacement placement;
         WorkshopHud hud;
         public Action<WorkshopInput> CollectInput { private get; set; }
-        public Action BeforePhysics { private get; set; }
         public event Action Restarted;
         WorkshopTool selected;
         PlacementAim aim;
@@ -196,7 +195,6 @@ namespace Kiva.Workshop
 
         void FixedUpdate()
         {
-            BeforePhysics?.Invoke();
             if (!isActiveAndEnabled || finished)
                 return;
             bool wasGrounded = motor.Grounded;
