@@ -6,8 +6,6 @@ using Kiva.Lobby;
 
 namespace Kiva.Player
 {
-    internal enum Footfall { None, Walk, Run }
-
     internal sealed class VermilionMotion
     {
         const float BlendDuration = .085f, MoveAfterLanding = .18f;

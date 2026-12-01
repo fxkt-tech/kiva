@@ -2,12 +2,6 @@ using System.Collections.Generic;
 
 namespace Kiva.Core
 {
-    public interface IScreen
-    {
-        bool IsOpen { get; }
-        void Back();
-    }
-
     // The scene's root screen at the bottom, overlays such as the settings sheet above it.
     // Cancel goes to the topmost screen that is still open.
     public sealed class ScreenStack

@@ -2,8 +2,6 @@ using UnityEngine;
 
 namespace Kiva.Player
 {
-    internal enum GroundMove { None, DodgeForward, DodgeBack, SprintStart, SprintStop, SprintToRun }
-
     internal sealed class GroundMobility
     {
         const double HoldSeconds = .22, DodgeCooldown = .42;
