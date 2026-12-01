@@ -19,7 +19,7 @@ namespace Kiva.Lobby
         CharacterOverviewStudio characterStudio;
         Vector3 extents;
         Vector2 angles;
-        bool dirty;
+        bool dirty, archiveFraming;
         RectTransform groundShadow;
         readonly List<Vector3> hullCorners = new List<Vector3>();
         Vector3 feet;
@@ -251,6 +251,13 @@ namespace Kiva.Lobby
             dirty = true;
         }
 
+        internal void SetArchiveFraming(bool value)
+        {
+            archiveFraming = value;
+            if (view) view.ResetProjectionMatrix();
+            dirty = true;
+        }
+
         public void SetCovered(bool value)
         {
             if (covered == value) return;
@@ -333,6 +340,8 @@ namespace Kiva.Lobby
                         Mathf.Abs(axis.x) * extents.x + Mathf.Abs(axis.y) * extents.y + Mathf.Abs(axis.z) * extents.z;
                     view.orthographicSize = Mathf.Max(.01f, Mathf.Max(ProjectedHalfSize(right), ProjectedHalfSize(up)) * 1.14f);
                 }
+                if (archiveFraming && animatedModel) FrameArchive();
+                dirty = false;
             }
             studio.SetActive(true);
             try
@@ -347,7 +356,51 @@ namespace Kiva.Lobby
             {
                 studio.SetActive(false);
             }
-            dirty = false;
+        }
+
+        void FrameArchive()
+        {
+            // Keep the entire neutral silhouette in frame, even when the action travels to one side.
+            Quaternion cameraRotation = view.transform.localRotation;
+            Quaternion modelToCamera = Quaternion.Inverse(cameraRotation) * pivot.localRotation;
+            var bounds = new Bounds(modelToCamera * hullCorners[0], Vector3.zero);
+            foreach (var corner in hullCorners) bounds.Encapsulate(modelToCamera * corner);
+            if (showSword && previewSword && playing)
+                IncludeSwordTravel(ref bounds);
+            view.ResetProjectionMatrix();
+            view.orthographic = true;
+            view.orthographicSize = Mathf.Max(bounds.extents.y, bounds.extents.x / view.aspect) * 1.18f;
+            float radius = extents.magnitude;
+            view.transform.localPosition = cameraRotation * (bounds.center + Vector3.back * (4 * radius));
+            view.nearClipPlane = .1f * radius;
+            view.farClipPlane = 8 * radius;
+        }
+
+        void IncludeSwordTravel(ref Bounds frame)
+        {
+            // Fit the whole swing at selection time. Following the blade each frame would move the camera.
+            var meshes = previewSword.GetComponentsInChildren<MeshFilter>(true);
+            var worldToCameraAxes = Quaternion.Inverse(view.transform.rotation);
+            int steps = Mathf.Clamp(Mathf.CeilToInt(playing.length * 20), 8, 64);
+            for (int step = 0; step <= steps; step++)
+            {
+                float time = playing.length * step / steps;
+                bool visible = time < swordChangeTime ? swordStartsVisible : !swordStartsVisible;
+                if (!visible) continue;
+                playing.SampleAnimation(animatedModel, time);
+                foreach (var part in meshes)
+                {
+                    if (!part.sharedMesh) continue;
+                    Bounds blade = part.sharedMesh.bounds;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var local = new Vector3((i & 1) == 0 ? blade.min.x : blade.max.x,
+                            (i & 2) == 0 ? blade.min.y : blade.max.y, (i & 4) == 0 ? blade.min.z : blade.max.z);
+                        frame.Encapsulate(worldToCameraAxes * (part.transform.TransformPoint(local) - pivot.position));
+                    }
+                }
+            }
+            RestorePose();
         }
 
         void FrameChassis()

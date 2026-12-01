@@ -11,10 +11,8 @@ namespace Kiva.Player
     internal sealed class VermilionSword
     {
         const string VoicePath = "Vermilion/Voices/Chinese/chr_0009_azrila_combat_attack_last_0";
-        const float DrawVisible = .228f, SheatheHidden = 1.6f;
         const float BladeTrailLeadTime = .13f;
         const float AuthoredWalkSpeed = 1.08f;
-        enum Transition { None, Draw, Sheathe }
         enum AirAttack { None, Start, Fall, Land }
         // Times in the source clips, from the original right weapon socket's swing.
         static readonly (float swing, float contactEnd, float chain, float move)[] Strikes = {
@@ -39,10 +37,9 @@ namespace Kiva.Player
         readonly bool twoHanded;
         readonly VermilionMotion motion;
         readonly AnimationClip[] attacks;
-        readonly AnimationClip idle, draw, sheathe, stopLeft, stopRight;
+        readonly AnimationClip idle, stopLeft, stopRight;
         readonly bool authoredLocomotion;
         readonly AnimationClip airStart, airLoop, airLand;
-        readonly float drawVisible, sheatheHidden;
         // Clockwise starting at forward. The source controller reuses diagonals for lateral combat movement.
         readonly AnimationClip[] walks;
         readonly Transform model;
@@ -54,16 +51,14 @@ namespace Kiva.Player
         readonly AudioSource effects, foley, voice;
         readonly AudioClip[] swings, cloth, impacts, voices;
         readonly Transform leftShoulder, leftElbow, leftHand;
-        SwordPracticeTarget target;
+        readonly SwordPracticeTarget target;
         int strike = -1, voiceIndex;
         float elapsed;
         AirAttack airAttack;
         float airTime;
-        float transitionTime, idleTime, walkPhase, stopTime;
-        Transition transition;
+        float idleTime, walkPhase, stopTime;
         AnimationClip stop;
-        bool selected, moving, lastFootRight;
-        int attackAfterDraw = -1;
+        bool moving, lastFootRight;
         bool queued, hit, posing, hasPreviousBlade;
         Vector3 previousHeel, previousTip;
 
@@ -74,12 +69,11 @@ namespace Kiva.Player
         public bool Attacking => strike >= 0 || AirAttacking;
         public bool LocksMovement => AirAttacking ? airAttack != AirAttack.Land || airTime < airTiming.landingControl :
             strike >= 0 && (queued || elapsed < timings[strike].move);
-        public bool Showing => selected || transition == Transition.Sheathe;
 
-        public static VermilionSword Load(Transform root, VermilionMotion motion, PlayerAudio audio, MechDefinition profile = null)
+        public static VermilionSword Load(Transform root, VermilionMotion motion, PlayerAudio audio, MechDefinition profile,
+            ModuleDefinition definition, SwordPracticeTarget target)
         {
-            var definition = profile ? profile.Sword : Resources.Load<ModuleDefinition>(ModuleDefinition.SunderedPrincePath);
-            if (!definition || definition.ModelParts.Length == 0 || !definition.ModelParts[0]) return null;
+            if (!definition || definition.ModelParts == null || definition.ModelParts.Length == 0 || !definition.ModelParts[0]) return null;
             var joints = root.GetComponentsInChildren<Transform>(true);
             var wrist = Array.Find(joints, joint => joint.name == "手首.R");
             if (!wrist) return null;
@@ -107,14 +101,15 @@ namespace Kiva.Player
                 attacks[combo] = Resources.Load<AnimationClip>($"{folder}/Actions/{prefix}battle_dash_attack");
                 if (attacks[combo] && attacks[combo].length < settings[combo].contactEnd) attacks[combo] = null;
             }
-            return new VermilionSword(root.parent, wrist, definition, joints, motion, audio, attacks, profile, settings, combo);
+            return new VermilionSword(root.parent, wrist, definition, joints, motion, audio, attacks, profile, settings, combo, target);
         }
 
         VermilionSword(Transform owner, Transform wrist, ModuleDefinition definition, Transform[] joints,
             VermilionMotion motion, PlayerAudio audio, AnimationClip[] attacks, MechDefinition profile,
-            (float swing, float contactEnd, float chain, float move)[] timings, int comboLength)
+            (float swing, float contactEnd, float chain, float move)[] timings, int comboLength, SwordPracticeTarget target)
         {
             this.owner = owner;
+            this.target = target;
             this.motion = motion;
             this.attacks = attacks;
             this.timings = timings;
@@ -131,10 +126,6 @@ namespace Kiva.Player
             string gaits = profile ? folder + "/Locomotion/" : motions;
             AnimationClip LoadGait(string name) => Resources.Load<AnimationClip>(gaits + name);
             idle = LoadMotion(prefix + "battle_loop");
-            draw = LoadMotion(prefix + "idle_to_battle");
-            sheathe = LoadMotion(prefix + "battle_to_idle");
-            drawVisible = VisibleMarker(draw, DrawVisible);
-            sheatheHidden = VisibleMarker(sheathe, SheatheHidden);
             stopLeft = LoadGait(prefix + "battle_walk_stop_l");
             stopRight = LoadGait(prefix + "battle_walk_stop_r");
             airStart = Resources.Load<AnimationClip>(folder + "/Actions/" + prefix + "battle_air_atk_start");
@@ -143,7 +134,7 @@ namespace Kiva.Player
             walks = Array.ConvertAll(VermilionMotion.WalkDirections, direction => LoadGait("a_actor_lady_battle_walk_loop_" + direction));
             model = definition.AttachSword(wrist, VermilionBird.ModelLayer);
             motion.TrackWeapon(model, walks[0] ? walks[0] : idle);
-            model.gameObject.SetActive(false);
+            model.gameObject.SetActive(true);
             leftShoulder = Array.Find(joints, joint => joint.name == "腕.L");
             leftElbow = Array.Find(joints, joint => joint.name == "ひじ.L");
             leftHand = Array.Find(joints, joint => joint.name == "手首.L");
@@ -181,39 +172,14 @@ namespace Kiva.Player
             return clips;
         }
 
-        public void Select(bool active, SwordPracticeTarget practice)
-        {
-            target = active ? practice : null;
-            if (active == selected) return;
-            bool wasVisible = model.gameObject.activeSelf;
-            selected = active;
-            CancelPose();
-            if (active && draw)
-            {
-                transition = Transition.Draw;
-                model.gameObject.SetActive(wasVisible);
-            }
-            else if (!active && wasVisible && sheathe)
-            {
-                transition = Transition.Sheathe;
-                model.gameObject.SetActive(true);
-            }
-        }
-
         public void Press(bool rush)
         {
-            if (!selected) return;
             if (AirAttacking)
             {
                 if (LocksMovement) return;
                 FinishAirAttack();
             }
             int openingStrike = rush && comboLength < attacks.Length && attacks[comboLength] ? comboLength : 0;
-            if (transition == Transition.Draw)
-            {
-                attackAfterDraw = openingStrike;
-                return;
-            }
             if (!Attacking) Start(openingStrike);
             else if (strike < comboLength - 1) queued = true;
             else if (elapsed >= timings[strike].chain) Start(openingStrike);
@@ -221,7 +187,7 @@ namespace Kiva.Player
 
         public bool PressAir()
         {
-            if (!selected || AirAttacking || !airStart || !airLoop || !airLand) return false;
+            if (AirAttacking || !airStart || !airLoop || !airLand) return false;
             CancelPose();
             airAttack = AirAttack.Start;
             return true;
@@ -254,12 +220,8 @@ namespace Kiva.Player
             airAttack = AirAttack.None;
             airTime = 0;
             queued = hit = hasPreviousBlade = false;
-            attackAfterDraw = -1;
-            moving = lastFootRight = false;
-            transition = Transition.None;
-            transitionTime = idleTime = walkPhase = stopTime = 0;
+            idleTime = walkPhase = stopTime = 0;
             stop = null;
-            model.gameObject.SetActive(selected);
             EndPose();
         }
 
@@ -272,17 +234,14 @@ namespace Kiva.Player
         public bool Pose(bool grounded, Vector3 localVelocity, float dt, RaycastHit ground,
             bool walking = false, bool moveRequested = false)
         {
-            if (!Showing) return false;
             var velocity = new Vector2(localVelocity.x, localVelocity.z);
             bool movingOnPurpose = (!authoredLocomotion || moveRequested) && velocity.sqrMagnitude > .29f * .29f;
             if (AirAttacking && SampleAirAttack(grounded, movingOnPurpose, dt, ground)) return true;
             if (!grounded)
             {
-                if (Attacking || posing || transition != Transition.None) CancelPose();
+                if (Attacking || posing) CancelPose();
                 return false;
             }
-            if (transition != Transition.None)
-                return SampleTransition(movingOnPurpose, dt);
             if (Attacking && !LocksMovement && movingOnPurpose)
             {
                 StopBladeTrail();
@@ -452,46 +411,6 @@ namespace Kiva.Player
             previousTip = tip;
             hasPreviousBlade = true;
             return struck;
-        }
-
-        bool SampleTransition(bool walking, float dt)
-        {
-            bool drawing = transition == Transition.Draw;
-            var clip = drawing ? draw : sheathe;
-            float end = clip.length;
-            float previous = transitionTime;
-            transitionTime = Mathf.Min(end, transitionTime + dt);
-            if (drawing && transitionTime >= drawVisible) model.gameObject.SetActive(true);
-            if (!drawing && transitionTime >= sheatheHidden) model.gameObject.SetActive(false);
-            bool footstep = drawing
-                ? Crossed(previous, transitionTime, .295f) || Crossed(previous, transitionTime, 1.483f) ||
-                  Crossed(previous, transitionTime, 2.389f) || Crossed(previous, transitionTime, 2.714f)
-                : Crossed(previous, transitionTime, .061f) || Crossed(previous, transitionTime, .136f);
-            var step = authoredLocomotion ? motion.SampleFootfalls(clip, previous, transitionTime) :
-                footstep ? Footfall.Walk : Footfall.None;
-            SamplePose(clip, transitionTime, dt, step);
-            bool canMove = walking && transitionTime >= (drawing ? drawVisible : sheatheHidden);
-            bool canAttack = drawing && attackAfterDraw >= 0 && transitionTime >= drawVisible;
-            if (transitionTime < end && !canMove && !canAttack)
-                return true;
-            model.gameObject.SetActive(selected);
-            transition = Transition.None;
-            transitionTime = 0;
-            EndPose();
-            if (attackAfterDraw >= 0)
-            {
-                Start(attackAfterDraw);
-                attackAfterDraw = -1;
-            }
-            return true;
-        }
-
-        float VisibleMarker(AnimationClip clip, float fallback)
-        {
-            if (authoredLocomotion && clip)
-                foreach (var marker in clip.events)
-                    if (marker.functionName == "WeaponVisible") return marker.time;
-            return fallback;
         }
 
         bool SampleStance(Vector2 velocity, float dt, bool walking)

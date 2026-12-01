@@ -254,6 +254,66 @@ namespace Kiva.Tests
         }
 
         [UnityTest]
+        public IEnumerator BoundWeaponsAreHeldOnSpawnAndAfterRetry()
+        {
+            if (!Resources.Load<GameObject>("Vermilion/Model") || !Resources.Load<GameObject>("Laevat/Model"))
+                Assert.Ignore("Requires both local character packs.");
+            var settings = GameSettings.Current;
+            string previous = settings.activeMech;
+            try
+            {
+                foreach (var (id, weapon) in new[] { ("", "破碎君王"), ("Laevatain", "熔铸火焰") })
+                {
+                    settings.activeMech = id;
+                    yield return SceneManager.LoadSceneAsync("Gameplay_01_SurfaceCourt");
+                    yield return Until(() => Find<WorkshopMotor>() && Find<WorkshopMotor>().Grounded, "角色落地");
+                    var level = Find<FerryPuzzle>();
+                    level.CollectInput = _ => {};
+                    var bird = Find<VermilionBird>();
+                    var blade = bird.GetComponentsInChildren<Transform>().Single(t => t.name == weapon);
+                    Assert.That(blade.parent.name, Is.EqualTo("手首.R"));
+                    var attacking = typeof(VermilionBird).GetProperty("Attacking", BindingFlags.Instance | BindingFlags.NonPublic);
+                    level.ApplyInput(new WorkshopInput { selectMask = 1, primary = true });
+                    Assert.That(attacking.GetValue(bird), Is.False);
+                    level.ApplyInput(new WorkshopInput { cycle = 1, secondary = true });
+                    level.ApplyInput(new WorkshopInput { attack = true });
+                    Assert.That(attacking.GetValue(bird), Is.True);
+                    Assert.That(blade.gameObject.activeInHierarchy);
+                    level.ApplyInput(new WorkshopInput { retry = true });
+                    Assert.That(attacking.GetValue(bird), Is.False);
+                    Assert.That(bird.GetComponentsInChildren<Transform>().Single(t => t.name == weapon), Is.SameAs(blade));
+                }
+            }
+            finally { settings.activeMech = previous; }
+        }
+
+        [UnityTest]
+        public IEnumerator WeaponCardsUseTheSuppliedArtAndShowTheirOwner()
+        {
+            if (!Resources.Load<ModuleDefinition>("Modules/ForgebornScathe") || !Resources.Load<ModuleDefinition>("Modules/SunderedPrince"))
+                Assert.Ignore("Requires the local weapon packs.");
+            yield return OpenLobby();
+            Find<LobbyUI>().GetComponentsInChildren<Button>().Single(b => b.name == "模块").onClick.Invoke();
+            var list = Find<LobbyModulePage>();
+            foreach (var (id, weapon, owner) in new[] { ("SunderedPrince", "破碎君王", "余烬"), ("ForgebornScathe", "熔铸火焰", "莱万汀") })
+            {
+                var art = Resources.Load<Texture2D>("UI/WeaponArt/" + id);
+                var card = list.GetComponentsInChildren<Button>().Single(b => b.name == weapon);
+                Assert.That(art, Is.Not.Null);
+                Assert.That(card.GetComponent<RawImage>().texture, Is.SameAs(art));
+                card.onClick.Invoke();
+                var detail = Object.FindObjectsByType<LobbyModulePage>(FindObjectsInactive.Exclude)
+                    .Single(page => UIManager.Instance.IsTop(page));
+                var photo = detail.GetComponentsInChildren<RawImage>().Single(i => i.name == "模型展示");
+                Assert.That(photo.texture, Is.SameAs(art));
+                Assert.That(detail.GetComponentsInChildren<Text>().Any(t => t.text == "绑定角色 · " + owner));
+                detail.Back();
+                yield return null;
+            }
+            list.Back();
+        }
+
+        [UnityTest]
         public IEnumerator ModuleDetailsReturnToTheSameCardAndLobbyEntry()
         {
             yield return OpenLobby();
@@ -301,37 +361,178 @@ namespace Kiva.Tests
             }
             view.OnDrag(new PointerEventData(EventSystem.current) { delta = Vector2.right * 175 });
             yield return null;
-            var texture = view.GetComponent<RawImage>().texture;
             var mech = (MechDefinition)typeof(LobbyUI).GetField("currentMech", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(lobby);
             var labels = overview.GetComponentsInChildren<Text>();
             Assert.That(labels.Any(t => t.text == "已装模块" || t.text == "火箭背包"), Is.False);
             CollectionAssert.AreEquivalent(mech.SkillRanks.Take(4).Select(rank => "RANK " + rank),
                 labels.Where(t => t.text.StartsWith("RANK ")).Select(t => t.text));
-            Assert.That(labels.Any(t => t.text == "LEVEL/ " + mech.Level), Is.True);
+            Assert.That(labels.Any(t => t.text.StartsWith("LEVEL/") || t.text == "精英化阶段" ||
+                t.text == "潜能" || t.text == "能力值" || t.text == "动作列表" || t.text == "语音列表"), Is.False);
             var marks = overview.GetComponentsInChildren<RawImage>().Where(i => i.name == "Crest").ToArray();
             Assert.That(marks.Length, Is.GreaterThan(0));
             Assert.That(marks.All(i => i.texture && i.texture.width >= 1024), Is.True);
             Assert.That(mech.HullMeshes().Any(r => mech.Mounts.Any(m => r.transform.IsChildOf(m.Visual))), Is.False);
-            var buttons = overview.GetComponentsInChildren<Button>();
-            var actionsTab = buttons.Single(b => b.name == "动作列表");
-            var detailPanel = (RectTransform)actionsTab.transform.parent;
+            var card = ButtonNamed(overview, mech.Title);
+            var cardRect = (RectTransform)card.transform;
+            Assert.That(cardRect.rect.width / cardRect.rect.height, Is.EqualTo(.75f).Within(.0001f));
+            var art = card.GetComponentInChildren<RawImage>();
+            Assert.That(art.texture, Is.SameAs(Resources.Load<Texture2D>("UI/MechPortraits/" + mech.name)));
+            float visibleAspect = art.texture.width * art.uvRect.width / (art.texture.height * art.uvRect.height);
+            Assert.That(visibleAspect, Is.EqualTo(art.rectTransform.rect.width / art.rectTransform.rect.height).Within(.0001f));
             var portrait = (RectTransform)view.transform.parent;
             var portraitPosition = portrait.anchoredPosition;
             var portraitSize = portrait.sizeDelta;
-            Assert.That(detailPanel.rect.width, Is.EqualTo(266f));
-            Assert.That(detailPanel.anchoredPosition.y, Is.EqualTo(-52 * detailPanel.localScale.y).Within(.01f));
-            Assert.That(detailPanel.rect.height, Is.GreaterThan(600f));
-            CollectionAssert.AreEqual(new[] { "总览", "动作列表", "语音列表" },
-                buttons.Where(b => b.transform.parent == detailPanel).Select(b => b.name));
-            actionsTab.onClick.Invoke();
-            Assert.That(detailPanel.Find("动作列表内容").gameObject.activeInHierarchy, Is.True);
+            card.onClick.Invoke();
+            Assert.That(overview.GetComponentInChildren<ModuleModelView>(), Is.SameAs(view));
+
+            var archiveButton = ButtonNamed(overview, "档案");
+            archiveButton.onClick.Invoke();
+            var archive = Find<LobbyMechArchivePage>();
+            Assert.That(Breadcrumb(archive), Is.EqualTo(new[] { "机型", "/", mech.Title, "/", "档案" }));
+            Assert.That(archive.GetComponentInChildren<ModuleModelView>(), Is.SameAs(view));
+            Assert.That(portrait.anchoredPosition.x, Is.LessThan(portraitPosition.x));
+            Assert.That(archive.GetComponentInChildren<SettingsScrollRect>().name, Is.EqualTo("动作列表内容"));
+            var voice = overview.GetComponent<AudioSource>();
+            var attack = archive.GetComponentsInChildren<Button>().SingleOrDefault(button => button.name == "普攻一段");
+            if (attack && attack.interactable)
+            {
+                attack.onClick.Invoke();
+                Assert.That(Playing(view).name, Does.EndWith("battle_attack_01"));
+                Assert.That(archive.GetComponentsInChildren<Button>().Single(button => button.name == "武器待机").interactable);
+            }
+            ButtonNamed(archive, "语音列表").onClick.Invoke();
+            Assert.That(archive.GetComponentInChildren<SettingsScrollRect>().name, Is.EqualTo("语音列表内容"));
+            if (voice)
+            {
+                ButtonNamed(archive, "自我介绍").onClick.Invoke();
+                Assert.That(voice.clip.name, Is.EqualTo(mech.IntroductionVoice));
+                ButtonNamed(archive, "角色切换 01").onClick.Invoke();
+                Assert.That(voice.clip.name, Does.EndWith("chrbark_switch_01"));
+                Assert.That(overview.GetComponents<AudioSource>().Length, Is.EqualTo(1));
+            }
+            UIManager.Instance.Cancel();
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(archiveButton.gameObject));
+            Assert.That(overview.GetComponentInChildren<ModuleModelView>(), Is.SameAs(view));
             Assert.That(portrait.anchoredPosition, Is.EqualTo(portraitPosition));
             Assert.That(portrait.sizeDelta, Is.EqualTo(portraitSize));
-            Assert.That(view.GetComponent<RawImage>().texture, Is.SameAs(texture));
+            if (view.HasCharacterPortrait) Assert.That(Playing(view), Is.SameAs(Resources.Load<AnimationClip>(mech.OverviewIdle)));
+            if (voice) Assert.That(voice.clip, Is.Null);
             UIManager.Instance.Cancel();
             Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(entry.gameObject));
             yield return null;
             Assert.That(Find<ModuleModelView>(), Is.Null);
+        }
+
+        static Button ButtonNamed(Component page, string title) =>
+            page.GetComponentsInChildren<Button>().Single(button => button.name == title);
+
+        static AnimationClip Playing(ModuleModelView view) =>
+            (AnimationClip)typeof(ModuleModelView).GetField("playing", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(view);
+
+        [UnityTest]
+        public IEnumerator LaevatainMovesHerBonesInTheArchiveAndOnTheField()
+        {
+            var model = Resources.Load<GameObject>("Laevat/Model");
+            if (!model) Assert.Ignore("需要本地莱万汀资源包");
+            var rig = model.GetComponent<Animator>();
+            Assert.That(rig, Is.Not.Null, "导入的模型根节点应自带 Animator");
+            var avatar = rig.avatar;
+            Assert.That(avatar && avatar.isValid && !avatar.isHuman, Is.True, "应使用该模型的 Generic Avatar");
+            string previous = GameSettings.Current.activeMech;
+            try
+            {
+                GameSettings.Current.activeMech = "Laevatain";
+                yield return OpenLobby();
+                ButtonNamed(Find<LobbyUI>(), "机型").onClick.Invoke();
+                var overview = Find<LobbyMechPage>();
+                ButtonNamed(overview, "档案").onClick.Invoke();
+                var archive = Find<LobbyMechArchivePage>();
+                var view = archive.GetComponentInChildren<ModuleModelView>();
+                var root = (GameObject)typeof(ModuleModelView).GetField("animatedModel",
+                    BindingFlags.NonPublic | BindingFlags.Instance).GetValue(view);
+                Assert.That(root.GetComponent<Animator>().avatar, Is.EqualTo(avatar));
+                Transform Joint(GameObject model, string name) =>
+                    model.GetComponentsInChildren<Transform>(true).Single(t => t.name == name);
+
+                var thigh = Joint(root, "足.L");
+                ButtonNamed(archive, "跑步循环").onClick.Invoke();
+                yield return null;
+                var start = thigh.localRotation;
+                yield return Until(() => Quaternion.Angle(start, thigh.localRotation) > 5, "档案跑步时大腿摆动");
+                Assert.That(Playing(view).name, Does.EndWith("run_loop"));
+                archive.Back();
+                overview.Back();
+
+                yield return SceneManager.LoadSceneAsync("Gameplay_01_SurfaceCourt");
+                yield return Until(() => Find<WorkshopMotor>() && Find<WorkshopMotor>().Grounded, "角色落地");
+                var level = Find<FerryPuzzle>();
+                level.CollectInput = _ => {};
+                var bird = Find<VermilionBird>();
+                var arm = Joint(bird.gameObject, "腕.R");
+                Assert.That(arm.GetComponentInParent<Animator>().avatar, Is.EqualTo(avatar));
+                start = arm.localRotation;
+                level.ApplyInput(new WorkshopInput { attack = true });
+                yield return Until(() => Quaternion.Angle(start, arm.localRotation) > 8, "关卡普攻时持剑手臂挥动");
+            }
+            finally { GameSettings.Current.activeMech = previous; }
+        }
+
+        [UnityTest]
+        public IEnumerator RosterSelectionUpdatesTheWeaponArchiveAndEntranceTogether()
+        {
+            var laevatain = Resources.Load<MechDefinition>("Mechs/Laevatain");
+            if (!laevatain || !Resources.Load<GameObject>("Laevat/Model")) Assert.Ignore("需要本地莱万汀资源包");
+            var settings = GameSettings.Current;
+            string previous = settings.activeMech;
+            try
+            {
+                settings.activeMech = null;
+                yield return OpenLobby();
+                ButtonNamed(Find<LobbyUI>(), "机型").onClick.Invoke();
+                var overview = Find<LobbyMechPage>();
+                var roster = overview.GetComponentInChildren<SettingsScrollRect>();
+                var card = ButtonNamed(roster, laevatain.Title);
+                card.onClick.Invoke();
+                Assert.That(settings.activeMech, Is.EqualTo(laevatain.name));
+                Assert.That(Breadcrumb(overview).Last(), Is.EqualTo(laevatain.Title));
+                var view = overview.GetComponentInChildren<ModuleModelView>();
+                var voice = overview.GetComponent<AudioSource>();
+                Assert.That(Playing(view), Is.SameAs(Resources.Load<AnimationClip>(laevatain.OverviewEntrance)));
+                Assert.That(voice.clip.name, Is.EqualTo(laevatain.IntroductionVoice));
+                var offset = roster.content.anchoredPosition;
+                var weapon = ButtonNamed(overview, "熔铸火焰");
+                weapon.onClick.Invoke();
+                Assert.That(Breadcrumb(Find<LobbyModulePage>()).Last(), Is.EqualTo(weapon.name));
+                UIManager.Instance.Cancel();
+                Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(weapon.gameObject));
+                ButtonNamed(overview, "档案").onClick.Invoke();
+                var archive = Find<LobbyMechArchivePage>();
+                ButtonNamed(archive, "武器待机").onClick.Invoke();
+                Assert.That(Playing(view).name, Is.EqualTo("a_actor_laevat_ui_weapon_loop"));
+                ButtonNamed(archive, "语音列表").onClick.Invoke();
+                ButtonNamed(archive, "自我介绍").onClick.Invoke();
+                Assert.That(voice.clip.name, Is.EqualTo(laevatain.IntroductionVoice));
+                ButtonNamed(archive, "前往机型").onClick.Invoke();
+                card.onClick.Invoke();
+                Assert.That(Playing(view), Is.SameAs(Resources.Load<AnimationClip>(laevatain.OverviewIdle)));
+                Assert.That(voice.clip, Is.Null);
+                Assert.That(roster.content.anchoredPosition, Is.EqualTo(offset));
+                Assert.That(overview.GetComponentInChildren<ModuleModelView>(), Is.SameAs(view));
+                ButtonNamed(roster, "余烬").onClick.Invoke();
+                Assert.That(settings.activeMech, Is.Null);
+                Assert.That(ButtonNamed(overview, "破碎君王"), Is.Not.Null);
+                UIManager.Instance.Cancel();
+                yield return null;
+            }
+            finally
+            {
+                var openArchive = Find<LobbyMechArchivePage>();
+                if (openArchive) openArchive.Back();
+                var openOverview = Find<LobbyMechPage>();
+                if (openOverview) openOverview.Back();
+                settings.activeMech = previous;
+                settings.Save();
+            }
         }
 
         [UnityTest]

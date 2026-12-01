@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
-using Kiva.Core;
+using System.Collections.Generic;
 using Kiva.UI;
 using static Kiva.UI.NightUi;
 
@@ -11,32 +11,39 @@ namespace Kiva.Lobby
     {
         const float Gap = 9;
         ModuleDefinition module;
+        MechDefinition weaponOwner;
         RectTransform portrait, sheet;
         SettingsScrollRect scroll;
         GridLayoutGroup grid;
 
-        public static void OpenList(Transform parent, ModuleDefinition[] catalog, Texture2D glyphs, Action closed)
+        public static void OpenList(Transform parent, ModuleDefinition[] catalog, MechDefinition[] profiles, Texture2D glyphs, Action closed)
         {
             var page = Create<LobbyModulePage>(parent, "模块", glyphs, closed);
-            page.MakeList(catalog);
+            page.MakeList(catalog, profiles);
             page.Layout();
             Focus(page.current ? page.current : page.back);
         }
 
-        void MakeList(ModuleDefinition[] catalog)
+        void MakeList(ModuleDefinition[] catalog, MechDefinition[] profiles)
         {
             scroll = MakeScroller(body);
             grid = scroll.content.gameObject.AddComponent<GridLayoutGroup>();
             grid.spacing = Vector2.one * Gap;
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            var shown = new HashSet<ModuleDefinition>();
             foreach (var entry in catalog)
+                if (entry && !entry.IsWeapon) AddCard(entry, null);
+            foreach (var profile in profiles)
+                AddCard(profile.Sword, profile);
+
+            void AddCard(ModuleDefinition entry, MechDefinition owner)
             {
-                if (!entry) continue;
+                if (!entry || !shown.Add(entry)) return;
                 var button = Card(grid.transform, entry, from =>
                 {
                     scroll.StopMovement();
                     scroll.StopWheel();
-                    OpenModule(entry, from);
+                    OpenModule(entry, from, owner);
                 });
                 if (!current) current = button;
             }
@@ -65,16 +72,25 @@ namespace Kiva.Lobby
             return button;
         }
 
-        internal static void ShowDetail(LobbyCatalogPage owner, ModuleDefinition entry, Texture2D glyphs, Action closed)
+        internal static void ShowDetail(LobbyCatalogPage owner, ModuleDefinition entry, MechDefinition weaponOwner, Texture2D glyphs, Action closed)
         {
             var detail = Create<LobbyModulePage>(owner.transform.parent, entry.Title, glyphs, closed, owner);
             detail.module = entry;
+            detail.weaponOwner = weaponOwner;
             detail.portrait = Place(detail.body, "模型展示", 0, Top, 0, 0);
-            detail.portrait.gameObject.AddComponent<RawImage>();
-            detail.portrait.gameObject.AddComponent<ModuleModelView>().Show(entry);
-            var hint = Label(detail.body, "按住鼠标左键拖动旋转", 0, 0, 240, 26, 14, Secondary, Body);
-            hint.rectTransform.anchorMin = hint.rectTransform.anchorMax = Vector2.zero;
-            hint.rectTransform.anchoredPosition = new Vector2(0, 46);
+            var image = detail.portrait.gameObject.AddComponent<RawImage>();
+            if (entry.IsWeapon && entry.Cover)
+            {
+                image.texture = entry.Cover;
+                image.raycastTarget = false;
+            }
+            else
+            {
+                detail.portrait.gameObject.AddComponent<ModuleModelView>().Show(entry);
+                var hint = Label(detail.body, "按住鼠标左键拖动旋转", 0, 0, 240, 26, 14, Secondary, Body);
+                hint.rectTransform.anchorMin = hint.rectTransform.anchorMax = Vector2.zero;
+                hint.rectTransform.anchoredPosition = new Vector2(0, 46);
+            }
             detail.sheet = Graphic(detail.body, "模块资料", SettingsGraphic.Part.DialogSurface, 0, Top, 0, 0,
                 new Color32(247, 247, 245, 235)).rectTransform;
             detail.scroll = MakeScroller(detail.sheet);
@@ -137,23 +153,13 @@ namespace Kiva.Lobby
                 text.rectTransform.sizeDelta = new Vector2(width, height);
                 y += height;
             }
-            TextRow(module.Category, 22, Ink, true);
+            TextRow((module.IsWeapon ? "专属武器" : "道具") + " · " + module.Category, 22, Ink, true);
             y += 6;
             TextRow(module.Description, 16, Secondary, false);
-            if (module.CanEquipSword)
+            if (weaponOwner)
             {
                 y += 18;
-                var settings = GameSettings.Current;
-                Text caption = null;
-                string EquipText() => (settings.IsSwordEquipped(module.name) ? "卸下" : "装备") + module.Title;
-                var equip = ActionButton(content, "装备" + module.Title, 0, y, width, 38, Ink, () =>
-                {
-                    settings.ToggleSword(module.name);
-                    caption.text = EquipText();
-                }, EquipText(), ink: Paper);
-                caption = equip.GetComponentInChildren<Text>();
-                y += 46;
-                TextRow("装备后按 4 切换，按左键攻击。", 14, Secondary, false);
+                TextRow("绑定角色 · " + weaponOwner.Title, 17, Ink, true);
             }
             if (module.Controls.Length > 0)
             {

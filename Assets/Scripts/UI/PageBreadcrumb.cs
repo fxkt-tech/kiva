@@ -8,7 +8,7 @@ namespace Kiva.UI
 {
     internal static class PageBreadcrumb
     {
-        internal static void Draw(RectTransform parent, float left, float right, string current,
+        internal static Text Draw(RectTransform parent, float left, float right, string current,
             IEnumerable<(string title, Action open)> ancestors = null)
         {
             const float height = 40, gap = 16;
@@ -48,6 +48,7 @@ namespace Kiva.UI
             leaf.resizeTextForBestFit = true;
             leaf.resizeTextMinSize = 16;
             leaf.resizeTextMaxSize = 23;
+            return leaf;
         }
     }
 }

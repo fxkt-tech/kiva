@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using Kiva.Core;
+using Kiva.Lobby;
 using Kiva.Portals;
 using Kiva.Workshop;
 
@@ -20,7 +21,7 @@ namespace Kiva.Player
         public bool Grounded { get; private set; }
         public bool JetpackPowered => jetpack.Powered;
         public bool JetpackHighThrust => jetpack.HighThrust;
-        internal bool ShowingSword => bird.ShowingSword;
+        internal ModuleDefinition Weapon => bird.Weapon;
         public float Yaw { get; private set; }
         public float FacingYaw { get; private set; }
         public Vector3 ToolOrigin => ViewCenter(Time.inFixedTimeStep) + Vector3.up * EyeOffset;
@@ -73,19 +74,12 @@ namespace Kiva.Player
             jetpack.gameObject.SetActive((inventory & WorkshopGear.Jetpack) != 0);
         }
 
-        internal bool SelectSword(bool selected, SwordPracticeTarget target)
-        {
-            if (mobility.Sprinting && selected != bird.ShowingSword)
-            {
-                mobility.Cancel();
-                bird.CancelGroundMove();
-            }
-            return bird.SelectSword(selected, movementAudio, target);
-        }
+        internal void BindWeapon(ModuleDefinition weapon, SwordPracticeTarget target) =>
+            bird.BindWeapon(weapon, movementAudio, target);
 
         internal void AttackWithSword()
         {
-            if (jetpack.Powered || mobility.Dodging) return;
+            if (!bird.HasWeapon || jetpack.Powered || mobility.Dodging) return;
             if (!Grounded || steerJump)
             {
                 if (bird.BeginAirAttack()) mobility.Cancel();

@@ -40,9 +40,34 @@ namespace Kiva.Tests
         public void EveryActionTheReaderUsesExists()
         {
             Assert.That(GameInput.Asset, Is.Not.Null, "Resources/" + GameInput.AssetPath);
-            foreach (var name in new[] { "Move", "Walk", "Look", "LookStick", "Jump", "Jetpack", "Boost", "Primary", "Secondary",
+            foreach (var name in new[] { "Move", "Walk", "Look", "LookStick", "Jump", "Jetpack", "Boost", "Attack", "Primary", "Secondary",
                          "Tool1", "Tool2", "Tool3", "CycleScroll", "CyclePrevious", "CycleNext", "Retry", "Restart" })
                 Assert.That(GameInput.Action(name), Is.Not.Null, name);
+        }
+
+        [Test]
+        public void AttackAndToolButtonsAreIndependentOfTheNumberKeys()
+        {
+            Frame(Key.Digit4);
+            WorkshopInput.Read(out var unused);
+            Assert.That(unused.selectMask, Is.Zero);
+            Assert.That(unused.attack, Is.False);
+
+            var mouse = Mouse.current;
+            Press(mouse.leftButton);
+            WorkshopInput.Read(out var strike);
+            Assert.That(strike.attack);
+            Assert.That(strike.primary || strike.secondary, Is.False);
+            Release(mouse.leftButton);
+            Press(mouse.rightButton);
+            WorkshopInput.Read(out var tool);
+            Assert.That(tool.primary);
+            Assert.That(tool.attack || tool.secondary, Is.False);
+            Release(mouse.rightButton);
+            Frame(Key.F);
+            WorkshopInput.Read(out var exitPortal);
+            Assert.That(exitPortal.secondary);
+            Assert.That(exitPortal.attack || exitPortal.primary, Is.False);
         }
 
         [Test]

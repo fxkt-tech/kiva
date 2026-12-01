@@ -27,7 +27,9 @@ namespace Kiva.Player
         internal bool AirWindingUp => sword?.AirWindingUp == true;
         internal bool SuspendsAirWindup => sword?.SuspendsAirWindup == true;
         internal bool Diving => sword?.Diving == true;
-        internal bool ShowingSword => sword?.Showing == true;
+        internal bool HasWeapon => sword != null;
+        internal ModuleDefinition Weapon => model == null ? null : profile ? profile.Sword :
+            Resources.Load<ModuleDefinition>(ModuleDefinition.SunderedPrincePath);
 
         void Awake()
         {
@@ -65,13 +67,9 @@ namespace Kiva.Player
             motion?.BeginJump(speed > WorkshopMotor.WalkSpeed + .5f, sprinting);
         }
 
-        internal bool SelectSword(bool selected, PlayerAudio audio, SwordPracticeTarget target)
+        internal void BindWeapon(ModuleDefinition weapon, PlayerAudio audio, SwordPracticeTarget target)
         {
-            if (selected && sword == null && model != null)
-                sword = VermilionSword.Load(model.Root, motion, audio, profile);
-            if (sword == null) return false;
-            sword.Select(selected, target);
-            return selected;
+            sword = VermilionSword.Load(model.Root, motion, audio, profile, weapon, target);
         }
 
         internal void BindGroundMotion(PlayerAudio audio)

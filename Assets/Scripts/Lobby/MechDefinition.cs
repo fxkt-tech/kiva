@@ -47,6 +47,7 @@ namespace Kiva.Lobby
         [SerializeField] int[] skillRanks = Array.Empty<int>();
 
         public string Title => title;
+        internal Texture2D Portrait => Resources.Load<Texture2D>("UI/MechPortraits/" + name);
         public string Role => role;
         public Mount[] Mounts => mounts;
         public Vector2 ViewAngles => viewAngles;

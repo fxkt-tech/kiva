@@ -11,11 +11,11 @@ namespace Kiva.Player
     {
         // Mouse counts are scaled to degrees; a full stick turns this many degrees per second.
         const float MouseDegreesPerCount = .22f, StickDegreesPerSecond = 160f;
-        static readonly string[] ToolActions = { "Tool1", "Tool2", "Tool3", "Sword" };
+        static readonly string[] ToolActions = { "Tool1", "Tool2", "Tool3" };
 
         public Vector2 movement, turn;
         public bool spacePressed, ascendHeld, jetpackPressed, boostPressed, boostHeld, boostReleased, walkHeld;
-        public bool primary, secondary, retry, restart;
+        public bool attack, primary, secondary, retry, restart;
         public int selectMask, cycle;
 
         // False while gameplay input is off (menus, pause, level complete) or no device is attached.
@@ -47,6 +47,7 @@ namespace Kiva.Player
             input.cycle = scroll == 0 ? 0 : scroll > 0 ? -1 : 1;
             if (GameInput.Action("CyclePrevious").WasPressedThisFrame()) input.cycle = -1;
             if (GameInput.Action("CycleNext").WasPressedThisFrame()) input.cycle = 1;
+            input.attack = GameInput.Action("Attack").WasPressedThisFrame();
             input.primary = GameInput.Action("Primary").WasPressedThisFrame();
             input.secondary = GameInput.Action("Secondary").WasPressedThisFrame();
             input.retry = GameInput.Action("Retry").WasPressedThisFrame();

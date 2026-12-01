@@ -7,7 +7,7 @@ namespace Kiva.Lobby
     public sealed class ModuleDefinition : ScriptableObject
     {
         internal const string SunderedPrincePath = "Modules/SunderedPrince";
-        internal bool CanEquipSword => name == "SunderedPrince" || sword;
+        internal bool IsWeapon => name == "SunderedPrince" || sword;
 
         [Serializable]
         public struct Entry
@@ -34,7 +34,8 @@ namespace Kiva.Lobby
         public string Title => title;
         public string Category => category;
         public string Description => description;
-        public Texture2D Cover => cover;
+        public Texture2D Cover => IsWeapon
+            ? Resources.Load<Texture2D>("UI/WeaponArt/" + name) ?? cover : cover;
         public MeshRenderer[] ModelParts => modelParts;
         public Vector2 ViewAngles => viewAngles;
         internal Vector3 GripPosition => gripPosition;

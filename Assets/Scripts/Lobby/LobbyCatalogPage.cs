@@ -18,7 +18,8 @@ namespace Kiva.Lobby
         protected Vector2 lastSize;
         RectTransform root;
         CanvasGroup input;
-        Texture2D glyphs;
+        protected Texture2D glyphs;
+        Text breadcrumbTitle;
         LobbyCatalogPage parentPage;
         string pageTitle, section;
         Action closed;
@@ -49,7 +50,7 @@ namespace Kiva.Lobby
             mark.uvRect = new Rect((mech ? 571f : 315f) / 1024, 347f / 512, 106f / 1024, 106f / 512);
             mark.color = Ink;
             mark.raycastTarget = false;
-            PageBreadcrumb.Draw(page.body, 37, 52, title, page.Ancestors());
+            page.breadcrumbTitle = PageBreadcrumb.Draw(page.body, 37, 52, title, page.Ancestors());
             page.back = ActionButton(page.body, "返回", 0, 15, 37, 37, Ink, page.Back, shape: SettingsGraphic.Part.Plaque);
             var b = (RectTransform)page.back.transform;
             b.anchorMin = b.anchorMax = b.pivot = Vector2.one;
@@ -89,14 +90,23 @@ namespace Kiva.Lobby
             Arrange(width, height);
         }
 
+        protected static Text Words(Transform parent, string value, float x, float y, float w, float h, int size,
+            Color ink, TextAnchor align = TextAnchor.MiddleLeft, bool bold = false)
+        {
+            var t = Caption(parent, value, x, w, h, size, ink, align);
+            t.rectTransform.anchoredPosition = new Vector2(x, -y);
+            if (bold) t.fontStyle = FontStyle.Bold;
+            return t;
+        }
+
         protected abstract void Arrange(float width, float height);
 
-        protected void OpenModule(ModuleDefinition entry, Button from)
+        protected void OpenModule(ModuleDefinition entry, Button from, MechDefinition owner)
         {
             if (!input.interactable) return;
             current = from;
             SetCovered(true);
-            LobbyModulePage.ShowDetail(this, entry, glyphs, () =>
+            LobbyModulePage.ShowDetail(this, entry, owner, glyphs, () =>
             {
                 SetCovered(false);
                 previousFocus = current.gameObject;
@@ -104,7 +114,15 @@ namespace Kiva.Lobby
             });
         }
 
-        void SetCovered(bool covered)
+        protected void RenamePage(string title)
+        {
+            pageTitle = title;
+            gameObject.name = title + "页";
+            breadcrumbTitle.text = title;
+            breadcrumbTitle.name = title;
+        }
+
+        protected void SetCovered(bool covered)
         {
             input.alpha = covered ? 0 : 1;
             input.interactable = input.blocksRaycasts = !covered;
