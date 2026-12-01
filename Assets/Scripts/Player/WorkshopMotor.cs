@@ -48,10 +48,12 @@ namespace Kiva.Player
         bool wasBoosting;
         float nextImpact, nextScrape;
 
-        public void Bind(WorkshopPortals pair)
+        public void Bind(WorkshopPortals pair, CharacterAssets character)
         {
             portals = pair;
             movementAudio = GetComponent<PlayerAudio>();
+            movementAudio.Bind(character.Assets);
+            bird.Bind(character);
             bird.BindGroundMotion(movementAudio);
             if (bird.Profile) mobility.BindDodgeTravel(bird.Profile.ForwardDodgeTravel, bird.Profile.BackDodgeTravel);
             Body = GetComponent<Rigidbody>();

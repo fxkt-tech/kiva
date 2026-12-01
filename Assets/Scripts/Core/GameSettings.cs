@@ -41,7 +41,10 @@ namespace Kiva.Core
         {
             launchMode = Screen.fullScreenMode;
             if (portalDepth < 0)
-                portalDepth = Resources.Load<PortalRenderSettings>("Portals/Rendering").MaxDepth;
+            {
+                var rendering = GameAssets.Get<PortalRenderSettings>("Portals/Rendering");
+                portalDepth = rendering ? rendering.MaxDepth : 2;
+            }
             sensitivity = Mathf.Clamp(sensitivity, .2f, 3);
             fieldOfView = Mathf.Clamp(fieldOfView, 60, 100);
             portalDepth = Mathf.Clamp(portalDepth, 0, 4);

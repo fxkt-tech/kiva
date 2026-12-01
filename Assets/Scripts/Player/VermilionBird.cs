@@ -1,4 +1,5 @@
 using UnityEngine;
+using Kiva.Core;
 using Kiva.Workshop;
 using Kiva.Lobby;
 
@@ -16,6 +17,7 @@ namespace Kiva.Player
         VermilionSword sword;
         VermilionGroundAnimation groundMotion;
         MechDefinition profile;
+        AssetScope assets;
 
         internal MechDefinition Profile => profile;
         public float CameraFocusHeight => model != null ? .88f : .25f;
@@ -29,22 +31,20 @@ namespace Kiva.Player
         internal bool Diving => sword?.Diving == true;
         internal bool HasWeapon => sword != null;
         internal ModuleDefinition Weapon => model == null ? null : profile ? profile.Sword :
-            Resources.Load<ModuleDefinition>(ModuleDefinition.SunderedPrincePath);
+            GameAssets.Get<ModuleDefinition>(ModuleDefinition.SunderedPrincePath);
 
-        void Awake()
+        // Replace the paper body with the character model. Without local character content
+        // the paper bird stays.
+        internal void Bind(CharacterAssets character)
         {
-            profile = MechDefinition.Selected;
-            var asset = profile ? profile.CharacterModel : VermilionModel.Load();
-            if (!asset && profile)
-            {
-                profile = null;
-                asset = VermilionModel.Load();
-            }
+            assets = character.Assets;
+            profile = character.Profile;
+            var asset = assets.Get<GameObject>(profile ? profile.ModelAddress : VermilionModel.Address);
             if (!asset) return;
             model = new VermilionModel(Instantiate(asset, transform), ModelLayer);
             model.Root.localScale /= WorkshopMotor.BirdScale;
             model.Root.localPosition = Vector3.up * .002f;
-            motion = new VermilionMotion(model.Root, profile);
+            motion = new VermilionMotion(model.Root, profile, assets);
             plumage.gameObject.SetActive(false);
             foreach (var foot in feet) foot.gameObject.SetActive(false);
         }
@@ -69,14 +69,14 @@ namespace Kiva.Player
 
         internal void BindWeapon(ModuleDefinition weapon, PlayerAudio audio, SwordPracticeTarget target)
         {
-            sword = VermilionSword.Load(model.Root, motion, audio, profile, weapon, target);
+            sword = VermilionSword.Load(model.Root, motion, audio, profile, weapon, target, assets);
         }
 
         internal void BindGroundMotion(PlayerAudio audio)
         {
             if (motion == null) return;
             if (profile) audio.BindMovementVoice(profile.AssetFolder + "/MovementVoice/");
-            groundMotion ??= new VermilionGroundAnimation(motion, audio, profile);
+            groundMotion ??= new VermilionGroundAnimation(motion, audio, profile, assets);
         }
 
         internal void BeginGroundMove(GroundMove cue)
@@ -174,7 +174,7 @@ namespace Kiva.Player
         readonly Vector3 headForward, headRight;
         readonly MaterialPropertyBlock faceLighting = new MaterialPropertyBlock();
 
-        public static GameObject Load() => Resources.Load<GameObject>("Vermilion/Model");
+        public const string Address = MechDefinition.DefaultFolder + "/Model";
 
         public VermilionModel(GameObject instance, int layer)
         {

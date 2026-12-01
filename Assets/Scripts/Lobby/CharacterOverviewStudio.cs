@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Kiva.Core;
 
 namespace Kiva.Lobby
 {
@@ -32,9 +33,8 @@ namespace Kiva.Lobby
         Vector4[] positions, colors, axes;
         Material grade;
 
-        public static CharacterOverviewStudio Load(string folder, Transform root)
+        public static CharacterOverviewStudio Load(TextAsset source, Transform root)
         {
-            var source = Resources.Load<TextAsset>(folder + "/OverviewStudio");
             if (!source) return null;
             var studio = JsonUtility.FromJson<CharacterOverviewStudio>(source.text);
             studio.model = root;
@@ -54,7 +54,7 @@ namespace Kiva.Lobby
                 if (lamp.followsHead && studio.head)
                     studio.headOffsets[i] = studio.head.InverseTransformPoint(root.TransformPoint(lamp.position));
             }
-            var shader = Resources.Load<Shader>("UI/CharacterOverviewGrade");
+            var shader = GameAssets.Get<Shader>("UI/CharacterOverviewGrade");
             studio.grade = new Material(shader);
             studio.grade.SetVector("_Grade", new Vector4(1 + studio.saturation / 100, studio.shadowLift,
                 studio.bloomThreshold, studio.bloomIntensity));

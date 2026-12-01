@@ -6,8 +6,10 @@ namespace Kiva.Lobby
 {
     public sealed class LobbyScene : MonoBehaviour
     {
-        void Start()
+        async Awaitable Start()
         {
+            await GameAssets.WhenReadyAsync();
+            if (!this) return;
             GameSettings.Current.Apply();
             AudioManager.Instance.PlayLobby();
             GameSettings.Current.ApplyDisplay();

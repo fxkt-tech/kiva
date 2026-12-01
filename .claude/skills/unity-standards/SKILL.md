@@ -30,9 +30,9 @@ description: kiva 项目的 Unity 6 / C# 代码规范。写、改、审查、重
 ## 本项目实况（别照抄规范里的假设）
 
 - Unity **6000.6.10f1**，URP **17.6.0**，Input System **1.20.1**，uGUI，Test Framework **1.8**。
-- 没有 Addressables、没有 HDRP、没有 VContainer、没有 ECS/DOTS。规范里提到它们的地方，是「以后要做时该怎么做」，不是现在要补的作业。
+- 资源加载用 Addressables **2.11.2**，不用 `Resources/`。没有 HDRP、没有 VContainer、没有 ECS/DOTS，规范里提到它们的地方是「以后要做时该怎么做」。
 - 程序集已就位：`Kiva.Runtime`、`Kiva.EditorTools`、`Kiva.Tests.EditMode`、`Kiva.Tests.PlayMode`。新脚本放进这四个里对应的那个，不要为功能新建运行时程序集。
-- `Assets/Resources/` 是既有例外：只放代码按路径加载的东西（管理器预制体、界面预制体、字体、inputactions、门渲染参数）。规范默认禁 Resources——这里的判断标准是「有没有引用可用」：能靠 Inspector 引用的别塞进 Resources，见 `docs/代码规范.md`。既有的已经在跑，不要顺手重构。
+- 代码按地址加载的资源放 `Assets/Content/`（仓库）或 `Assets/LocalAssets/Content/`（本地角色包），地址是去掉扩展名的相对路径，分组和标签由 `Kiva.EditorTools.ContentAddresses` 自动同步。启动资源（标签 `core`）走 `GameAssets`，其余走带持有者的 `AssetScope`，异步加载、同步读取、`Dispose` 释放。细则见 `docs/代码规范.md` 的「资源加载」。能靠 Inspector 引用的就别按地址加载。
 - 覆盖率：`unity.md` 要求运行时逻辑程序集 **≥75%**，`testing.md` 要求 **≥85%**。本项目以 75% 为运行时底线。
 - 规范里的 `task check` / `task test:coverage` 在本项目不存在。门禁是：跑 EditMode/PlayMode 测试 + `dotnet format whitespace --folder .`。
 

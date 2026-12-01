@@ -161,7 +161,7 @@ namespace Kiva.Lobby
             actionList = MakeDetailList("动作列表内容");
             var actionFolder = profile.AssetFolder + "/Actions/";
             if (modelView.HasCharacterPortrait && FillPreviewList(actionList, actionFolder + "Catalog", entry =>
-                modelView.Play(Resources.Load<AnimationClip>($"{profile.AssetFolder}/{entry.path}"), entry.loop, entry.sword)))
+                _ = modelView.PlayAsync($"{profile.AssetFolder}/{entry.path}", entry.loop, entry.sword)))
                 return;
 
             if (!modelView.HasCharacterPortrait || profile.AssetFolder != "Vermilion")
@@ -172,7 +172,7 @@ namespace Kiva.Lobby
             }
 
             float y = 0;
-            var catalog = Resources.Load<TextAsset>(actionFolder + "Available");
+            var catalog = modelView.Assets.Get<TextAsset>(actionFolder + "Available");
             var availableActions = catalog ? new HashSet<string>(
                 catalog.text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal) : null;
             foreach (var (group, actions) in ActionGroups)
@@ -183,11 +183,11 @@ namespace Kiva.Lobby
                     var key = profile.ActionPrefix + id;
                     var path = actionFolder + key;
                     bool available = modelView.HasCharacterPortrait && (availableActions?.Contains(key)
-                        ?? modelView.CanPlay(Resources.Load<AnimationClip>(path)));
+                        ?? GameAssets.Has(path));
                     if (!available && id == "battle_attack_05") continue;
                     bool loop = id.EndsWith("_loop", StringComparison.Ordinal);
                     bool sword = id.Contains("weapon") || (group == "战斗" && id != "battle_dead" && id != "battle_skill_ult_cam");
-                    ListEntry(actionList, name, y, () => modelView.Play(Resources.Load<AnimationClip>(path), loop, sword), available);
+                    ListEntry(actionList, name, y, () => _ = modelView.PlayAsync(path, loop, sword), available);
                     y += RowHeight + RowGap;
                 }
                 y += RowGap;
@@ -209,7 +209,7 @@ namespace Kiva.Lobby
 
         bool FillPreviewList(SettingsScrollRect list, string path, Action<PreviewEntry> play)
         {
-            var asset = Resources.Load<TextAsset>(path);
+            var asset = modelView.Assets.Get<TextAsset>(path);
             var entries = asset ? JsonUtility.FromJson<PreviewCatalog>(asset.text)?.entries : null;
             if (entries == null || entries.Length == 0) return false;
             float y = 0;

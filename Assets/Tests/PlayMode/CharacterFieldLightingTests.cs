@@ -17,7 +17,8 @@ namespace Kiva.Tests
         [UnityTest]
         public IEnumerator ArenaSkylightAndPointLightsReachLaevatsFace()
         {
-            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !Resources.Load<TextAsset>("Laevat/OverviewStudio"))
+            while (!GameAssets.Ready) yield return null;
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !GameAssets.Has("Laevat/OverviewStudio"))
                 Assert.Ignore("Requires graphics and the local Laevat materials.");
 
             var previousMech = GameSettings.Current.activeMech;

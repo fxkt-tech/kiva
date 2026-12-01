@@ -13,7 +13,8 @@ namespace Kiva.Core
     [RequireComponent(typeof(EventSystem), typeof(InputSystemUIInputModule))]
     public sealed class UIManager : MonoBehaviour
     {
-        const float FadeSeconds = .28f, MaxScreenWait = 1.5f;
+        // The screen wait also covers assets the scene asks to load first (a character, say).
+        const float FadeSeconds = .28f, MaxScreenWait = 20f;
         static readonly Color FadeColor = new Color32(11, 13, 26, 255);
 
         public static UIManager Instance { get; private set; }
@@ -23,7 +24,8 @@ namespace Kiva.Core
         IScreen rightClickOrigin;
         Scene owner;
         SceneUI root;
-        Coroutine loading;
+        int request;
+        bool loading;
         CanvasGroup fade;
 
         public bool Transitioning { get; private set; }
@@ -31,10 +33,10 @@ namespace Kiva.Core
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetInstance() => Instance = null;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void Bootstrap()
+        // Called by GameAssets once the startup content is loaded.
+        internal static void Spawn()
         {
-            if (!Instance) Instantiate(Resources.Load<GameObject>("UI/UIManager"));
+            if (!Instance) Instantiate(GameAssets.Get<GameObject>("UI/UIManager"));
         }
 
         void Awake()
@@ -78,29 +80,44 @@ namespace Kiva.Core
             return group;
         }
 
-        // Replace the scene's screens with the prefab at Resources/UI/<T>.
-        public void Show<T>(MonoBehaviour entry, Action<T> bind, Action<string> failed = null) where T : SceneUI
+        // Replace the scene's screens with the prefab at address UI/<T>. Prepare, when given,
+        // loads what the screen needs first; a scene change keeps the screen faded until both are done.
+        public void Show<T>(MonoBehaviour entry, Action<T> bind, Action<string> failed = null,
+            Func<Awaitable> prepare = null) where T : SceneUI
         {
             ClearScreens();
             owner = entry.gameObject.scene;
-            loading = StartCoroutine(Load(entry, owner, bind, failed));
+            loading = true;
+            _ = LoadAsync(++request, entry, owner, bind, failed, prepare);
         }
 
-        IEnumerator Load<T>(MonoBehaviour entry, Scene scene, Action<T> bind, Action<string> failed) where T : SceneUI
+        async Awaitable LoadAsync<T>(int id, MonoBehaviour entry, Scene scene, Action<T> bind, Action<string> failed,
+            Func<Awaitable> prepare) where T : SceneUI
         {
-            string path = "UI/" + typeof(T).Name;
-            var request = Resources.LoadAsync<GameObject>(path);
-            yield return request;
-            loading = null;
-            if (!entry || !entry.isActiveAndEnabled || owner != scene || !scene.isLoaded) yield break;
-            var prefab = request.asset as GameObject;
-            if (!prefab || !prefab.TryGetComponent<T>(out var template))
+            string address = "UI/" + typeof(T).Name;
+            string message = null;
+            try
             {
-                string message = $"Resources/{path} 缺少 {typeof(T).Name} 组件，界面无法打开。";
+                if (prepare != null) await prepare();
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                message = $"{typeof(T).Name} 的资源加载失败：{e.Message}";
+            }
+            if (id != request) return;
+            loading = false;
+            if (!entry || !entry.isActiveAndEnabled || owner != scene || !scene.isLoaded) return;
+            var prefab = GameAssets.Get<GameObject>(address);
+            if (message == null && (!prefab || !prefab.TryGetComponent<T>(out _)))
+                message = $"Addressables 地址 {address} 缺少 {typeof(T).Name} 组件，界面无法打开。";
+            if (message != null)
+            {
                 Debug.LogError(message);
                 failed?.Invoke(message);
-                yield break;
+                return;
             }
+            var template = prefab.GetComponent<T>();
 
             var view = Instantiate(template, new InstantiateParameters { scene = scene });
             root = view;
@@ -139,8 +156,8 @@ namespace Kiva.Core
         void ClearScreens()
         {
             rightClickOrigin = null;
-            if (loading != null) StopCoroutine(loading);
-            loading = null;
+            request++;
+            loading = false;
             if (events.currentSelectedGameObject) events.SetSelectedGameObject(null);
             stack.Clear();
             if (root)
@@ -186,7 +203,7 @@ namespace Kiva.Core
             // Start runs on the first frame of the new scene and usually asks for its screen.
             yield return null;
             float giveUp = Time.unscaledTime + MaxScreenWait;
-            while (loading != null && Time.unscaledTime < giveUp) yield return null;
+            while (loading && Time.unscaledTime < giveUp) yield return null;
 
             events.sendNavigationEvents = navigation;
             yield return Fade(0);

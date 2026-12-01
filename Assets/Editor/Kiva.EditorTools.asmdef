@@ -3,7 +3,10 @@
     "rootNamespace": "Kiva.EditorTools",
     "references": [
         "Kiva.Runtime",
-        "UnityEngine.UI"
+        "UnityEngine.UI",
+        "Unity.Addressables",
+        "Unity.Addressables.Editor",
+        "Unity.ResourceManager"
     ],
     "includePlatforms": [
         "Editor"

@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using Kiva.Core;
+using Kiva.Player;
 using Kiva.UI;
 
 namespace Kiva.Workshop
@@ -14,16 +15,33 @@ namespace Kiva.Workshop
         [Tooltip("返回大厅时加载的场景。")]
         [SerializeField] SceneReference lobby = new SceneReference();
         BattleUI battle;
+        CharacterAssets character;
         bool completing;
 
         public SceneReference Lobby => lobby;
 
         void Awake() => level.gameObject.SetActive(false);
 
-        void Start()
+        async Awaitable Start()
         {
+            await GameAssets.WhenReadyAsync();
+            if (!this) return;
             GameSettings.Current.Apply();
-            UIManager.Instance.Show<BattleUI>(this, Begin, _ => ReturnToLobby());
+            UIManager.Instance.Show<BattleUI>(this, Begin, _ => ReturnToLobby(), LoadCharacterAsync);
+        }
+
+        void OnDestroy() => character?.Dispose();
+
+        async Awaitable LoadCharacterAsync()
+        {
+            var loaded = await CharacterAssets.LoadAsync();
+            if (!this)
+            {
+                loaded.Dispose();
+                return;
+            }
+            character?.Dispose();
+            character = loaded;
         }
 
         void Begin(BattleUI ui)
@@ -31,7 +49,7 @@ namespace Kiva.Workshop
             battle = ui;
             ui.Bind(TogglePause, ReturnToLobby);
             level.gameObject.SetActive(true);
-            level.Build(ui.Hud, layout, Complete, ui.SetPaused);
+            level.Build(ui.Hud, layout, Complete, ui.SetPaused, character);
             level.Begin();
             AudioManager.Instance.PlayGameplay();
         }

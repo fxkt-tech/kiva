@@ -8,6 +8,9 @@ namespace Kiva.Lobby
     [CreateAssetMenu(menuName = "Kiva/机型", fileName = "Mech")]
     public sealed class MechDefinition : ScriptableObject
     {
+        // Character content without a mech profile.
+        internal const string DefaultFolder = "Vermilion";
+
         [Serializable]
         public struct Mount
         {
@@ -47,7 +50,7 @@ namespace Kiva.Lobby
         [SerializeField] int[] skillRanks = Array.Empty<int>();
 
         public string Title => title;
-        internal Texture2D Portrait => Resources.Load<Texture2D>("UI/MechPortraits/" + name);
+        internal Texture2D Portrait => GameAssets.Get<Texture2D>("UI/MechPortraits/" + name);
         public string Role => role;
         public Mount[] Mounts => mounts;
         public Vector2 ViewAngles => viewAngles;
@@ -65,10 +68,21 @@ namespace Kiva.Lobby
         internal Vector2[] ForwardDodgeTravel => forwardDodgeTravel;
         internal Vector2[] BackDodgeTravel => backDodgeTravel;
         internal StopTravel[] GroundStops => groundStops;
-        internal ModuleDefinition Sword => Resources.Load<ModuleDefinition>(swordPath);
-        internal GameObject CharacterModel => Resources.Load<GameObject>(assetFolder + "/Model");
+        internal ModuleDefinition Sword => GameAssets.Get<ModuleDefinition>(swordPath);
+        internal string ModelAddress => assetFolder + "/Model";
+        // The character model is local content and may be absent from this checkout.
+        internal bool HasCharacterModel => GameAssets.Has(ModelAddress);
         internal static MechDefinition Selected => string.IsNullOrEmpty(GameSettings.Current.activeMech)
-            ? null : Resources.Load<MechDefinition>("Mechs/" + GameSettings.Current.activeMech);
+            ? null : GameAssets.Get<MechDefinition>("Mechs/" + GameSettings.Current.activeMech);
+        // The selected mech if its model is present; null plays the default character.
+        internal static MechDefinition Playable
+        {
+            get
+            {
+                var mech = Selected;
+                return mech && mech.HasCharacterModel ? mech : null;
+            }
+        }
         public int Rarity => rarity;
         public int Level => level;
         public int Promotion => promotion;

@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace Kiva.Core
 {
-    // Gameplay controls from Resources/Input/KivaControls. UI navigation keeps using the
+    // Gameplay controls from the startup asset Input/KivaControls. UI navigation keeps using the
     // EventSystem's own actions; the gameplay map is enabled only while a level is running
     // and not paused, so keys pressed in menus never reach the player.
     //
@@ -24,7 +24,7 @@ namespace Kiva.Core
             {
                 if (!asset)
                 {
-                    var source = Resources.Load<InputActionAsset>(AssetPath);
+                    var source = GameAssets.Get<InputActionAsset>(AssetPath);
                     if (!source) return null;
                     asset = Object.Instantiate(source);
                     asset.name = source.name;

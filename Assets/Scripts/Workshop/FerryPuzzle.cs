@@ -31,7 +31,9 @@ namespace Kiva.Workshop
         Action finish;
         Action<bool> pauseChanged;
 
-        public void Build(WorkshopHud display, WorkshopLayout stage, Action onFinish, Action<bool> onPause)
+        // The caller owns the character's assets and keeps them until the level is destroyed.
+        public void Build(WorkshopHud display, WorkshopLayout stage, Action onFinish, Action<bool> onPause,
+            CharacterAssets character)
         {
             hud = display;
             layout = stage;
@@ -40,7 +42,7 @@ namespace Kiva.Workshop
             pauseChanged = onPause;
             geometry = new WorkshopGeometry(stage);
             placement = new WorkshopPlacement(transform, windows, devices);
-            motor.Bind(placement.Portals);
+            motor.Bind(placement.Portals, character);
             swordModule = motor.Weapon;
             if (swordModule)
             {

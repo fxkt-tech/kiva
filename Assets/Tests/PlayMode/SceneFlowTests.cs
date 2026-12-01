@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -63,6 +64,27 @@ namespace Kiva.Tests
             yield return Until(() => !UIManager.Instance.Transitioning && Find<BattleUI>(), "关卡界面");
             yield return Until(() => PauseService.InSession, "关卡开始");
         }
+
+        // Content loads asynchronously after play mode starts; availability checks need its catalogue.
+        [UnitySetUp]
+        public IEnumerator WaitForContent()
+        {
+            yield return Until(() => GameAssets.Ready, "启动资源");
+        }
+
+        // A character portrait loads its model and clips after the page opens.
+        static IEnumerator Loaded(ModuleModelView view)
+        {
+            yield return Until(() => !view || !view.Loading, "角色展示资源");
+        }
+
+        static IEnumerator PlayingClip(ModuleModelView view, string name, string what) =>
+            Until(() => Playing(view) && Playing(view).name.EndsWith(name, StringComparison.Ordinal), what);
+
+        static IEnumerator VoiceClip(AudioSource voice, string name, string what) =>
+            Until(() => voice.clip && voice.clip.name.EndsWith(name, StringComparison.Ordinal), what);
+
+        static string ClipName(string address) => Path.GetFileName(address);
 
         [UnityTearDown]
         public IEnumerator BackToLobby()
@@ -305,7 +327,7 @@ namespace Kiva.Tests
         [UnityTest]
         public IEnumerator BoundWeaponsAreHeldOnSpawnAndAfterRetry()
         {
-            if (!Resources.Load<GameObject>("Vermilion/Model") || !Resources.Load<GameObject>("Laevat/Model"))
+            if (!GameAssets.Has("Vermilion/Model") || !GameAssets.Has("Laevat/Model"))
                 Assert.Ignore("Requires both local character packs.");
             var settings = GameSettings.Current;
             string previous = settings.activeMech;
@@ -339,14 +361,14 @@ namespace Kiva.Tests
         [UnityTest]
         public IEnumerator WeaponCardsUseTheSuppliedArtAndShowTheirOwner()
         {
-            if (!Resources.Load<ModuleDefinition>("Modules/ForgebornScathe") || !Resources.Load<ModuleDefinition>("Modules/SunderedPrince"))
+            if (!GameAssets.Get<ModuleDefinition>("Modules/ForgebornScathe") || !GameAssets.Get<ModuleDefinition>("Modules/SunderedPrince"))
                 Assert.Ignore("Requires the local weapon packs.");
             yield return OpenLobby();
             Find<LobbyUI>().GetComponentsInChildren<Button>().Single(b => b.name == "模块").onClick.Invoke();
             var list = Find<LobbyModulePage>();
             foreach (var (id, weapon, owner) in new[] { ("SunderedPrince", "破碎君王", "余烬"), ("ForgebornScathe", "熔铸火焰", "莱万汀") })
             {
-                var art = Resources.Load<Texture2D>("UI/WeaponArt/" + id);
+                var art = GameAssets.Get<Texture2D>("UI/WeaponArt/" + id);
                 var card = list.GetComponentsInChildren<Button>().Single(b => b.name == weapon);
                 Assert.That(art, Is.Not.Null);
                 Assert.That(card.GetComponent<RawImage>().texture, Is.SameAs(art));
@@ -398,9 +420,14 @@ namespace Kiva.Tests
             Assert.That(Breadcrumb(overview), Is.EqualTo(new[] { "机型", "/", "余烬" }));
             var view = overview.GetComponentInChildren<ModuleModelView>();
             yield return Until(() => view.GetComponent<RawImage>().texture is RenderTexture, "余烬预览");
-            if (Resources.Load<TextAsset>("Vermilion/OverviewStudio"))
+            var mech = (MechDefinition)typeof(LobbyUI).GetField("currentMech", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(lobby);
+            if (GameAssets.Has($"{mech.VoiceFolder}/{mech.IntroductionVoice}"))
+                yield return Until(() => overview.GetComponent<AudioSource>(), "自我介绍语音");
+            if (GameAssets.Has("Vermilion/OverviewStudio"))
             {
-                var model = Resources.Load<GameObject>("Vermilion/Model");
+                using var content = new AssetScope();
+                content.LoadNow("Vermilion/Model");
+                var model = content.Get<GameObject>("Vermilion/Model");
                 var materials = model.GetComponentInChildren<SkinnedMeshRenderer>().sharedMaterials;
                 var iris = materials.Single(m => m.name == "Ember_01");
                 Assert.That(iris.shader.name, Is.EqualTo("Kiva/Endfield Character"));
@@ -410,7 +437,6 @@ namespace Kiva.Tests
             }
             view.OnDrag(new PointerEventData(EventSystem.current) { delta = Vector2.right * 175 });
             yield return null;
-            var mech = (MechDefinition)typeof(LobbyUI).GetField("currentMech", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(lobby);
             var labels = overview.GetComponentsInChildren<Text>();
             Assert.That(labels.Any(t => t.text == "已装模块" || t.text == "火箭背包"), Is.False);
             CollectionAssert.AreEquivalent(mech.SkillRanks.Take(4).Select(rank => "RANK " + rank),
@@ -425,7 +451,7 @@ namespace Kiva.Tests
             var cardRect = (RectTransform)card.transform;
             Assert.That(cardRect.rect.width / cardRect.rect.height, Is.EqualTo(.75f).Within(.0001f));
             var art = card.GetComponentInChildren<RawImage>();
-            Assert.That(art.texture, Is.SameAs(Resources.Load<Texture2D>("UI/MechPortraits/" + mech.name)));
+            Assert.That(art.texture, Is.SameAs(GameAssets.Get<Texture2D>("UI/MechPortraits/" + mech.name)));
             float visibleAspect = art.texture.width * art.uvRect.width / (art.texture.height * art.uvRect.height);
             Assert.That(visibleAspect, Is.EqualTo(art.rectTransform.rect.width / art.rectTransform.rect.height).Within(.0001f));
             var portrait = (RectTransform)view.transform.parent;
@@ -446,7 +472,7 @@ namespace Kiva.Tests
             if (attack && attack.interactable)
             {
                 attack.onClick.Invoke();
-                Assert.That(Playing(view).name, Does.EndWith("battle_attack_01"));
+                yield return PlayingClip(view, "battle_attack_01", "普攻一段");
                 Assert.That(archive.GetComponentsInChildren<Button>().Single(button => button.name == "武器待机").interactable);
             }
             ButtonNamed(archive, "语音列表").onClick.Invoke();
@@ -454,9 +480,10 @@ namespace Kiva.Tests
             if (voice)
             {
                 ButtonNamed(archive, "自我介绍").onClick.Invoke();
+                yield return VoiceClip(voice, mech.IntroductionVoice, "自我介绍");
                 Assert.That(voice.clip.name, Is.EqualTo(mech.IntroductionVoice));
                 ButtonNamed(archive, "角色切换 01").onClick.Invoke();
-                Assert.That(voice.clip.name, Does.EndWith("chrbark_switch_01"));
+                yield return VoiceClip(voice, "chrbark_switch_01", "角色切换 01");
                 Assert.That(overview.GetComponents<AudioSource>().Length, Is.EqualTo(1));
             }
             UIManager.Instance.Cancel();
@@ -464,7 +491,7 @@ namespace Kiva.Tests
             Assert.That(overview.GetComponentInChildren<ModuleModelView>(), Is.SameAs(view));
             Assert.That(portrait.anchoredPosition, Is.EqualTo(portraitPosition));
             Assert.That(portrait.sizeDelta, Is.EqualTo(portraitSize));
-            if (view.HasCharacterPortrait) Assert.That(Playing(view), Is.SameAs(Resources.Load<AnimationClip>(mech.OverviewIdle)));
+            if (view.HasCharacterPortrait) Assert.That(Playing(view).name, Is.EqualTo(ClipName(mech.OverviewIdle)));
             if (voice) Assert.That(voice.clip, Is.Null);
             UIManager.Instance.Cancel();
             Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(entry.gameObject));
@@ -481,7 +508,9 @@ namespace Kiva.Tests
         [UnityTest]
         public IEnumerator LaevatainMovesHerBonesInTheArchiveAndOnTheField()
         {
-            var model = Resources.Load<GameObject>("Laevat/Model");
+            var content = new AssetScope();
+            content.LoadNow("Laevat/Model");
+            var model = content.Get<GameObject>("Laevat/Model");
             if (!model) Assert.Ignore("需要本地莱万汀资源包");
             var rig = model.GetComponent<Animator>();
             Assert.That(rig, Is.Not.Null, "导入的模型根节点应自带 Animator");
@@ -494,6 +523,7 @@ namespace Kiva.Tests
                 yield return OpenLobby();
                 ButtonNamed(Find<LobbyUI>(), "机型").onClick.Invoke();
                 var overview = Find<LobbyMechPage>();
+                yield return Loaded(overview.GetComponentInChildren<ModuleModelView>());
                 ButtonNamed(overview, "档案").onClick.Invoke();
                 var archive = Find<LobbyMechArchivePage>();
                 var view = archive.GetComponentInChildren<ModuleModelView>();
@@ -505,6 +535,7 @@ namespace Kiva.Tests
 
                 var thigh = Joint(root, "足.L");
                 ButtonNamed(archive, "跑步循环").onClick.Invoke();
+                yield return PlayingClip(view, "run_loop", "跑步循环");
                 yield return null;
                 var start = thigh.localRotation;
                 yield return Until(() => Quaternion.Angle(start, thigh.localRotation) > 5, "档案跑步时大腿摆动");
@@ -523,14 +554,18 @@ namespace Kiva.Tests
                 level.ApplyInput(new WorkshopInput { attack = true });
                 yield return Until(() => Quaternion.Angle(start, arm.localRotation) > 8, "关卡普攻时持剑手臂挥动");
             }
-            finally { GameSettings.Current.activeMech = previous; }
+            finally
+            {
+                GameSettings.Current.activeMech = previous;
+                content.Dispose();
+            }
         }
 
         [UnityTest]
         public IEnumerator RosterSelectionUpdatesTheWeaponArchiveAndEntranceTogether()
         {
-            var laevatain = Resources.Load<MechDefinition>("Mechs/Laevatain");
-            if (!laevatain || !Resources.Load<GameObject>("Laevat/Model")) Assert.Ignore("需要本地莱万汀资源包");
+            var laevatain = GameAssets.Get<MechDefinition>("Mechs/Laevatain");
+            if (!laevatain || !GameAssets.Has("Laevat/Model")) Assert.Ignore("需要本地莱万汀资源包");
             var settings = GameSettings.Current;
             string previous = settings.activeMech;
             try
@@ -545,9 +580,11 @@ namespace Kiva.Tests
                 Assert.That(settings.activeMech, Is.EqualTo(laevatain.name));
                 Assert.That(Breadcrumb(overview).Last(), Is.EqualTo(laevatain.Title));
                 var view = overview.GetComponentInChildren<ModuleModelView>();
+                yield return Loaded(view);
+                Assert.That(Playing(view).name, Is.EqualTo(ClipName(laevatain.OverviewEntrance)));
+                yield return Until(() => overview.GetComponent<AudioSource>(), "自我介绍语音");
                 var voice = overview.GetComponent<AudioSource>();
-                Assert.That(Playing(view), Is.SameAs(Resources.Load<AnimationClip>(laevatain.OverviewEntrance)));
-                Assert.That(voice.clip.name, Is.EqualTo(laevatain.IntroductionVoice));
+                yield return VoiceClip(voice, laevatain.IntroductionVoice, "自我介绍");
                 var offset = roster.content.anchoredPosition;
                 var weapon = ButtonNamed(overview, "熔铸火焰");
                 weapon.onClick.Invoke();
@@ -557,13 +594,14 @@ namespace Kiva.Tests
                 ButtonNamed(overview, "档案").onClick.Invoke();
                 var archive = Find<LobbyMechArchivePage>();
                 ButtonNamed(archive, "武器待机").onClick.Invoke();
+                yield return PlayingClip(view, "a_actor_laevat_ui_weapon_loop", "武器待机");
                 Assert.That(Playing(view).name, Is.EqualTo("a_actor_laevat_ui_weapon_loop"));
                 ButtonNamed(archive, "语音列表").onClick.Invoke();
                 ButtonNamed(archive, "自我介绍").onClick.Invoke();
-                Assert.That(voice.clip.name, Is.EqualTo(laevatain.IntroductionVoice));
+                yield return VoiceClip(voice, laevatain.IntroductionVoice, "自我介绍");
                 ButtonNamed(archive, "前往机型").onClick.Invoke();
                 card.onClick.Invoke();
-                Assert.That(Playing(view), Is.SameAs(Resources.Load<AnimationClip>(laevatain.OverviewIdle)));
+                Assert.That(Playing(view).name, Is.EqualTo(ClipName(laevatain.OverviewIdle)));
                 Assert.That(voice.clip, Is.Null);
                 Assert.That(roster.content.anchoredPosition, Is.EqualTo(offset));
                 Assert.That(overview.GetComponentInChildren<ModuleModelView>(), Is.SameAs(view));

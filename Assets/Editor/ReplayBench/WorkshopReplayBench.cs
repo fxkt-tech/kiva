@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
+using Kiva.Core;
 using Kiva.Player;
 using Kiva.UI;
 using Kiva.Workshop;
@@ -58,6 +59,7 @@ namespace Kiva.EditorTools
         static Mode mode;
         static FerryPuzzle puzzle;
         static Canvas sessionCanvas;
+        static CharacterAssets character;
         static Tape playback, recording;
         static readonly List<WorkshopInput> pending = new List<WorkshopInput>();
         static int tick, cursor;
@@ -165,16 +167,7 @@ namespace Kiva.EditorTools
             if (mode == Mode.Idle)
                 return;
             if (change == PlayModeStateChange.EnteredPlayMode)
-            {
-                try
-                {
-                    if (mode == Mode.Generation)
-                        WorkshopLevelGenerator.BeginSession();
-                    else
-                        StartRun();
-                }
-                catch (Exception e) { End(false, e.ToString()); }
-            }
+                _ = BeginWhenReady();
             if (change == PlayModeStateChange.ExitingPlayMode && mode == Mode.Generation)
                 WorkshopLevelGenerator.LeavePlayMode();
             if (change == PlayModeStateChange.ExitingPlayMode && Searching)
@@ -219,6 +212,20 @@ namespace Kiva.EditorTools
                     }
                 }
             }
+        }
+
+        // The level needs the startup content (managers, fonts) that loads after play mode starts.
+        static async Awaitable BeginWhenReady()
+        {
+            await GameAssets.WhenReadyAsync();
+            try
+            {
+                if (mode == Mode.Generation)
+                    WorkshopLevelGenerator.BeginSession();
+                else
+                    StartRun();
+            }
+            catch (Exception e) { End(false, e.ToString()); }
         }
 
         static void StartRun()
@@ -332,7 +339,9 @@ namespace Kiva.EditorTools
             RenderSettings.ambientLight = new Color(.61f, .64f, .69f);
             var layout = Instance<WorkshopLayout>("LayoutTemplate", puzzle.transform);
             layout.Populate(stage, (prefab, parent) => UnityEngine.Object.Instantiate(prefab, parent));
-            puzzle.Build(hud, layout, finish, null);
+            character?.Dispose();
+            character = CharacterAssets.LoadNow();
+            puzzle.Build(hud, layout, finish, null, character);
             if (stage.skybox)
             {
                 RenderSettings.skybox = stage.skybox;
@@ -343,6 +352,8 @@ namespace Kiva.EditorTools
 
         internal static void ReleaseTrial()
         {
+            character?.Dispose();
+            character = null;
             puzzle.enabled = false;
             puzzle.gameObject.SetActive(false);
             UnityEngine.Object.Destroy(puzzle.gameObject);

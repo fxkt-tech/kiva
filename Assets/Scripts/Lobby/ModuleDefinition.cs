@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Kiva.Core;
 
 namespace Kiva.Lobby
 {
@@ -34,8 +35,14 @@ namespace Kiva.Lobby
         public string Title => title;
         public string Category => category;
         public string Description => description;
-        public Texture2D Cover => IsWeapon
-            ? Resources.Load<Texture2D>("UI/WeaponArt/" + name) ?? cover : cover;
+        public Texture2D Cover
+        {
+            get
+            {
+                var art = IsWeapon ? GameAssets.Get<Texture2D>("UI/WeaponArt/" + name) : null;
+                return art ? art : cover;
+            }
+        }
         public MeshRenderer[] ModelParts => modelParts;
         public Vector2 ViewAngles => viewAngles;
         internal Vector3 GripPosition => gripPosition;

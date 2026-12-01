@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Kiva.Core;
 using Kiva.Player;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -12,6 +13,7 @@ namespace Kiva.Lobby
     public sealed class ModuleModelView : MonoBehaviour, IDragHandler
     {
         RawImage image;
+        AssetScope assets;
         GameObject studio;
         Transform pivot;
         Camera view;
@@ -37,6 +39,10 @@ namespace Kiva.Lobby
         bool looping, covered, previewingAction;
 
         public bool HasCharacterPortrait => animatedModel;
+        // True while a character's model and overview clips are still loading.
+        public bool Loading { get; private set; }
+        // The portrait's character content; released with this view.
+        internal AssetScope Assets => assets ??= new AssetScope();
 
         public void Show(ModuleDefinition module)
         {
@@ -46,21 +52,41 @@ namespace Kiva.Lobby
             SetUp(module.Title, module.ModelParts, module.ViewAngles);
         }
 
-        public void Show(MechDefinition mech, RectTransform shadow)
+        public async Awaitable ShowAsync(MechDefinition mech, RectTransform shadow)
         {
             character = mech;
             image = GetComponent<RawImage>();
             groundShadow = shadow;
-            var replacement = mech.CharacterModel;
+            Loading = true;
+            await Assets.LoadAsync(PortraitKeys(mech));
+            if (!this) return;
+            Loading = false;
+            var replacement = assets.Get<GameObject>(mech.ModelAddress);
             SetUp(mech.Title, mech.HullMeshes(), new Vector2(180, 0), replacement);
             if (!HasCharacterPortrait || !view) return;
-            var entrance = LoadClip(mech.OverviewEntrance);
-            idle = LoadClip(mech.OverviewIdle);
+            var entrance = assets.Get<AnimationClip>(mech.OverviewEntrance);
+            idle = assets.Get<AnimationClip>(mech.OverviewIdle);
             if (CanPlay(entrance)) StartPlayback(entrance, false);
             else StartIdle();
         }
 
-        static AnimationClip LoadClip(string path) => string.IsNullOrEmpty(path) ? null : Resources.Load<AnimationClip>(path);
+        // The model, its overview lighting and clips, and the archive's catalogues.
+        static string[] PortraitKeys(MechDefinition mech)
+        {
+            string actions = mech.AssetFolder + "/Actions/";
+            return new[]
+            {
+                mech.AssetFolder, mech.OverviewEntrance, mech.OverviewIdle, actions + "Catalog", actions + "Available",
+                string.IsNullOrEmpty(mech.VoiceFolder) ? null : mech.VoiceFolder + "/Catalog"
+            };
+        }
+
+        // Load a clip from the character's content on demand, then play it.
+        public async Awaitable PlayAsync(string address, bool loop = false, bool sword = false)
+        {
+            var clip = await Assets.LoadAsync<AnimationClip>(address);
+            if (this) Play(clip, loop, sword);
+        }
 
         void SetUp(string title, IEnumerable<MeshRenderer> parts, Vector2 initialAngles, GameObject replacement = null)
         {
@@ -76,7 +102,8 @@ namespace Kiva.Lobby
             {
                 portraitModel = new VermilionModel(Instantiate(replacement, assembly), layer);
                 animatedModel = portraitModel.Root.gameObject;
-                characterStudio = CharacterOverviewStudio.Load(character.AssetFolder, portraitModel.Root);
+                characterStudio = CharacterOverviewStudio.Load(
+                    assets.Get<TextAsset>(character.AssetFolder + "/OverviewStudio"), portraitModel.Root);
                 joints = animatedModel.GetComponentsInChildren<Transform>();
                 restPose = new (Vector3, Quaternion, Vector3)[joints.Length];
                 for (int i = 0; i < joints.Length; i++)
@@ -452,6 +479,7 @@ namespace Kiva.Lobby
             ReleaseTarget();
             characterStudio?.Release();
             if (studio) Destroy(studio);
+            assets?.Dispose();
         }
     }
 }

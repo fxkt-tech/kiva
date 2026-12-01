@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using Kiva.Core;
 
 namespace Kiva.UI
 {
@@ -7,6 +8,8 @@ namespace Kiva.UI
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class SettingsGraphic : MaskableGraphic
     {
+        internal const string SymbolsAddress = "NightUi/SettingsSymbols";
+
         // UV tiles 15 and 18 belong to the level and module card RawImages.
         public enum Part { Background, Row, Pill, Screen, Speaker, Controls, Interface, Close, Reset, Arrow, Mark, Plaque, Exit, Play, Power,
             DialogSurface = 16, DialogEdge, GroundShadow = 19, ProfileRibbon, ProfileGrid, SkillDial }
@@ -20,9 +23,8 @@ namespace Kiva.UI
             gridOriginY = 0;
             SetAllDirty();
         }
-        static Material symbols;
         public override Material defaultMaterial => part == Part.Background ? base.defaultMaterial :
-            (symbols ? symbols : symbols = Resources.Load<Material>("NightUi/SettingsSymbols"));
+            GameAssets.Get<Material>(SymbolsAddress);
         Rect bounds;
         Vector2 scale;
         VertexHelper mesh;

@@ -98,7 +98,7 @@ namespace Kiva.Lobby
         void OpenModules()
         {
             if (!home.interactable) return;
-            var profiles = Resources.LoadAll<MechDefinition>("Mechs").Prepend(currentMech).Where(m => m).Distinct().ToArray();
+            var profiles = GameAssets.GetAll<MechDefinition>("Mechs").Prepend(currentMech).Where(m => m).Distinct().ToArray();
             ShowHome(false);
             LobbyModulePage.OpenList(transform, moduleCatalog, profiles, lobbyGlyphs, () =>
             {
@@ -112,9 +112,9 @@ namespace Kiva.Lobby
             if (!home.interactable || !currentMech) return;
             ShowHome(false);
             var mech = MechDefinition.Selected;
-            if (!mech || !mech.CharacterModel) mech = currentMech;
-            var choices = Resources.LoadAll<MechDefinition>("Mechs").Prepend(currentMech)
-                .Where(item => item && (item == mech || item.CharacterModel)).Distinct().ToArray();
+            if (!mech || !mech.HasCharacterModel) mech = currentMech;
+            var choices = GameAssets.GetAll<MechDefinition>("Mechs").Prepend(currentMech)
+                .Where(item => item && (item == mech || item.HasCharacterModel)).Distinct().ToArray();
             LobbyMechPage.Open(transform, mech, lobbyGlyphs, () =>
             {
                 ShowHome(true);

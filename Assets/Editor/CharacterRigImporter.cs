@@ -6,7 +6,7 @@ namespace Kiva.EditorTools
     {
         void OnPreprocessModel()
         {
-            if (assetPath != "Assets/LocalAssets/Resources/Laevat/Model.fbx") return;
+            if (assetPath != "Assets/LocalAssets/Content/Laevat/Model.fbx") return;
             // Older local packs ship this rig with Avatar Definition set to None.
             var importer = (ModelImporter)assetImporter;
             importer.animationType = ModelImporterAnimationType.Generic;

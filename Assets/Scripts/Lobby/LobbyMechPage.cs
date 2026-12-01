@@ -118,7 +118,7 @@ namespace Kiva.Lobby
             model.anchorMax = Vector2.one;
             model.gameObject.AddComponent<RawImage>().raycastTarget = false;
             modelView = model.gameObject.AddComponent<ModuleModelView>();
-            modelView.Show(mech, shadow);
+            _ = ShowModelAsync(modelView, mech, shadow);
 
             BuildIdentity(mech);
             BuildWeapon(mech);
@@ -233,12 +233,24 @@ namespace Kiva.Lobby
             Words(card.transform, weapon.Title, 70, 24, 144, 30, 18, Paper, bold: true);
         }
 
+        async Awaitable ShowModelAsync(ModuleModelView view, MechDefinition mech, RectTransform shadow)
+        {
+            await view.ShowAsync(mech, shadow);
+            if (view && view == modelView) Layout();
+        }
+
         internal void PlayVoice(string id, string path = null)
         {
             if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(profile.VoiceFolder) || !AudioManager.Instance) return;
-            var resource = string.IsNullOrEmpty(path) ? $"{profile.VoiceFolder}/{id}" : $"{profile.AssetFolder}/{path}";
-            var clip = Resources.Load<AudioClip>(resource);
-            if (!clip) return;
+            var address = string.IsNullOrEmpty(path) ? $"{profile.VoiceFolder}/{id}" : $"{profile.AssetFolder}/{path}";
+            _ = PlayVoiceAsync(modelView, address);
+        }
+
+        async Awaitable PlayVoiceAsync(ModuleModelView view, string address)
+        {
+            var clip = await view.Assets.LoadAsync<AudioClip>(address);
+            // The page or the selected character may have changed while the clip loaded.
+            if (!this || !clip || view != modelView) return;
             StopVoice();
             if (!voicePreview) voicePreview = AudioManager.Instance.CreateCharacterVoice(gameObject);
             voicePreview.clip = clip;

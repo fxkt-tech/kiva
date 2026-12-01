@@ -1,0 +1,113 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Core
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Core
+  m_GUID: 111d4dcf98e241143ab4f00a4ba740a7
+  m_SerializeEntries:
+  - m_GUID: 08ad7f4c102d46f6a540aeddf3d62acd
+    m_Address: NightUi/SettingsSymbols
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 11f058ff05832114ab881a2250610e17
+    m_Address: NightUi/Display
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 315156ca28e8d0741b48b61b6e533b8b
+    m_Address: UI/BattleUI
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 38e167394287639ba385f4caaf6166bf
+    m_Address: Input/KivaControls
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4a461745edd64b74a965b132c0c4113e
+    m_Address: NightUi/Body
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 68b34045d1e5414e8449b418a41d38aa
+    m_Address: Portals/Rendering
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7273919383e746aa8c7c386adecd742e
+    m_Address: UI/CharacterOverviewGrade
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 73e708f46001ec74bb3478c18c9b38e2
+    m_Address: UI/LobbyUI
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 86460adb57d189849ac539afe21248da
+    m_Address: UI/UIManager
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: aa32a8a938f2b80479225cb3f977aedc
+    m_Address: NightUi/Hand
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: aba9b11e85b14ef9bcaa756f150731eb
+    m_Address: UI/MechPortraits/Laevatain
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b634820345784486ab4ddb27158f0462
+    m_Address: UI/WeaponArt/ForgebornScathe
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b96582ffb80c40c5b1ed0c99f490077d
+    m_Address: UI/MechPortraits/Vermilion
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e05144ab3635498e97a6d872efbe9a9b
+    m_Address: UI/WeaponArt/SunderedPrince
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f574b48d16f8c0746a52c8f118a3984e
+    m_Address: Audio/AudioManager
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: f9edf7f76f51b9b4c8d14315f7a0171b, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: f64883170c156a14fad3a8f639866a11, type: 2}
+    - {fileID: 11400000, guid: 1e3dc94dfc6a3204c85535abcdf665da, type: 2}

@@ -6,8 +6,9 @@ namespace Kiva.Player
 {
     internal sealed class VermilionGroundAnimation
     {
-        const string Clips = "Vermilion/GroundMotion/";
-        const string Audio = "Vermilion/GroundAudio/";
+        const string Clips = MechDefinition.DefaultFolder + "/GroundMotion/";
+        internal const string SharedAudio = MechDefinition.DefaultFolder + "/GroundAudio";
+        const string Audio = SharedAudio + "/";
         static readonly float[] DodgeForwardSteps = { .2788f, .5429f, .8183f, 1.0721f };
         static readonly float[] DodgeBackSteps = { .2464f, 1.4021f, 1.9771f };
         static readonly float[] SprintStartLeftSteps = { .0405f, .3048f, .5653f, .8252f };
@@ -29,36 +30,35 @@ namespace Kiva.Player
 
         public bool OverridesLanding => cue is GroundMove.DodgeForward or GroundMove.DodgeBack or GroundMove.SprintStart;
 
-        public VermilionGroundAnimation(VermilionMotion motion, PlayerAudio audio, MechDefinition profile)
+        public VermilionGroundAnimation(VermilionMotion motion, PlayerAudio audio, MechDefinition profile, AssetScope assets)
         {
             this.motion = motion;
             authoredProfile = profile;
             string folder = profile ? profile.AssetFolder + "/GroundMotion/" : Clips;
             string dodgePrefix = profile ? profile.ActionPrefix : "a_actor_lady_";
             string stopPrefix = profile ? profile.ActionPrefix : "a_actor_azrila_";
+            AnimationClip[] LoadPair(string stem) => new[]
+            {
+                assets.Get<AnimationClip>(stem + "l"),
+                assets.Get<AnimationClip>(stem + "r")
+            };
             dodgeForward = LoadPair(folder + dodgePrefix + "battle_dodge_f_");
             dodgeBack = LoadPair(folder + dodgePrefix + "battle_dodge_b_");
             sprintStart = LoadPair(folder + "a_actor_lady_sprint_dash_");
             sprintStop = LoadPair(folder + stopPrefix + "sprint_stop_");
             sprintToRun = LoadPair(folder + "a_actor_lady_sprint_to_run_");
-            sprintLoop = Resources.Load<AnimationClip>(folder + (profile ? "a_actor_lady_sprint_loop" : "ember_sprint_loop"));
+            sprintLoop = assets.Get<AnimationClip>(folder + (profile ? "a_actor_lady_sprint_loop" : "ember_sprint_loop"));
             effects = audio.CreateSfxSource(audio.gameObject);
-            slide = Resources.LoadAll<AudioClip>(Audio + "Slide");
-            dodgeCloth = Resources.LoadAll<AudioClip>(Audio + "DodgeCloth");
-            sprintCloth = Resources.LoadAll<AudioClip>(Audio + "SprintCloth");
+            slide = assets.GetAll<AudioClip>(Audio + "Slide");
+            dodgeCloth = assets.GetAll<AudioClip>(Audio + "DodgeCloth");
+            sprintCloth = assets.GetAll<AudioClip>(Audio + "SprintCloth");
             if (!authoredProfile)
             {
                 voice = AudioManager.Instance.CreateCharacterVoice(audio.gameObject);
-                dodgeVoice = Resources.LoadAll<AudioClip>(Audio + "Chinese/Dodge");
-                sprintVoice = Resources.LoadAll<AudioClip>(Audio + "Chinese/Sprint");
+                dodgeVoice = assets.GetAll<AudioClip>(Audio + "Chinese/Dodge");
+                sprintVoice = assets.GetAll<AudioClip>(Audio + "Chinese/Sprint");
             }
         }
-
-        static AnimationClip[] LoadPair(string stem) => new[]
-        {
-            Resources.Load<AnimationClip>(stem + "l"),
-            Resources.Load<AnimationClip>(stem + "r")
-        };
 
         public void Begin(GroundMove move)
         {

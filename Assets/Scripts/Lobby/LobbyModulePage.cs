@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 using System.Collections.Generic;
+using Kiva.Core;
 using Kiva.UI;
 using static Kiva.UI.NightUi;
 
@@ -53,7 +54,7 @@ namespace Kiva.Lobby
         {
             var face = Place(parent, entry.Title, 0, 0, 0, 0).gameObject.AddComponent<RawImage>();
             face.texture = entry.Cover;
-            face.material = Resources.Load<Material>("NightUi/SettingsSymbols");
+            face.material = GameAssets.Get<Material>(SettingsGraphic.SymbolsAddress);
             face.uvRect = new Rect(36, 0, 1, 1);
             var button = face.gameObject.AddComponent<SettingsButton>();
             ButtonColors(button, face, new Color32(204, 204, 204, 255));

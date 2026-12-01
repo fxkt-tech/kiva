@@ -14,10 +14,9 @@ namespace Kiva.UI
         internal static readonly Color ExitRed = new Color32(166, 49, 55, 255);
         internal static readonly Color Yellow = new Color32(255, 217, 0, 255);
 
-        static Font body, hand, display;
-        public static Font Body => body ? body : body = Resources.Load<Font>("NightUi/Body");
-        public static Font Hand => hand ? hand : hand = Resources.Load<Font>("NightUi/Hand");
-        public static Font Display => display ? display : display = Resources.Load<Font>("NightUi/Display");
+        public static Font Body => GameAssets.Get<Font>("NightUi/Body");
+        public static Font Hand => GameAssets.Get<Font>("NightUi/Hand");
+        public static Font Display => GameAssets.Get<Font>("NightUi/Display");
 
         public static RectTransform Place(Transform parent, string name, float x, float y, float w, float h)
         {

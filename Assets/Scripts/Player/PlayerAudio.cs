@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Audio;
 using Kiva.Core;
+using Kiva.Lobby;
 using Kiva.Workshop;
 
 namespace Kiva.Player
@@ -21,7 +22,9 @@ namespace Kiva.Player
             public AudioClip[] walk, run, takeoff, landing;
         }
 
-        const string OriginalMovement = "Vermilion/MovementAudio/";
+        // Footsteps and jump foley shared by every character.
+        internal const string MovementAudio = MechDefinition.DefaultFolder + "/MovementAudio";
+        const string OriginalMovement = MovementAudio + "/";
         [SerializeField] AudioMixerGroup sfxGroup;
         [SerializeField] AudioClip jump, land;
         [SerializeField] AudioClip wind, scrape, metalLanding;
@@ -33,6 +36,7 @@ namespace Kiva.Player
         AudioClip[] takeoffVoice, landingVoice;
         AudioSource jumpVoice;
         string movementVoiceFolder;
+        AssetScope assets;
         readonly Dictionary<string, AudioClip[]> movementVoices = new();
         Vector3 previousPosition;
         float distance;
@@ -45,6 +49,12 @@ namespace Kiva.Player
             source = CreateVoice(gameObject, sfxGroup);
             rubbing = CreateVoice(gameObject, sfxGroup);
             airflow = CreateVoice(gameObject, sfxGroup, wind);
+        }
+
+        // The scope must already hold MovementAudio and the character's MovementVoice folder.
+        internal void Bind(AssetScope scope)
+        {
+            assets = scope;
             var surfaces = (SurfaceKind[])Enum.GetValues(typeof(SurfaceKind));
             original = new MovementClips[surfaces.Length];
             foreach (var surface in surfaces)
@@ -52,16 +62,16 @@ namespace Kiva.Player
                 string path = OriginalMovement + surface + "/";
                 original[(int)surface] = new MovementClips
                 {
-                    walk = Resources.LoadAll<AudioClip>(path + "Walk"),
-                    run = Resources.LoadAll<AudioClip>(path + "Run"),
-                    takeoff = Resources.LoadAll<AudioClip>(path + "Takeoff"),
-                    landing = Resources.LoadAll<AudioClip>(path + "Landing")
+                    walk = assets.GetAll<AudioClip>(path + "Walk"),
+                    run = assets.GetAll<AudioClip>(path + "Run"),
+                    takeoff = assets.GetAll<AudioClip>(path + "Takeoff"),
+                    landing = assets.GetAll<AudioClip>(path + "Landing")
                 };
             }
-            takeoffCloth = Resources.LoadAll<AudioClip>(OriginalMovement + "Cloth/Takeoff");
-            landingCloth = Resources.LoadAll<AudioClip>(OriginalMovement + "Cloth/Landing");
-            takeoffVoice = Resources.LoadAll<AudioClip>(OriginalMovement + "Chinese/Jump");
-            landingVoice = Resources.LoadAll<AudioClip>(OriginalMovement + "Chinese/Land");
+            takeoffCloth = assets.GetAll<AudioClip>(OriginalMovement + "Cloth/Takeoff");
+            landingCloth = assets.GetAll<AudioClip>(OriginalMovement + "Cloth/Landing");
+            takeoffVoice = assets.GetAll<AudioClip>(OriginalMovement + "Chinese/Jump");
+            landingVoice = assets.GetAll<AudioClip>(OriginalMovement + "Chinese/Land");
         }
 
         internal static AudioSource CreateVoice(GameObject owner, AudioMixerGroup group, AudioClip loop = null)
@@ -109,9 +119,9 @@ namespace Kiva.Player
 
         internal void PlayMovementVoice(string cue)
         {
-            if (movementVoiceFolder == null) return;
+            if (movementVoiceFolder == null || assets == null) return;
             if (!movementVoices.TryGetValue(cue, out var clips))
-                movementVoices[cue] = clips = Resources.LoadAll<AudioClip>(movementVoiceFolder + cue);
+                movementVoices[cue] = clips = assets.GetAll<AudioClip>(movementVoiceFolder + cue);
             PlayMovementVoice(clips);
         }
 

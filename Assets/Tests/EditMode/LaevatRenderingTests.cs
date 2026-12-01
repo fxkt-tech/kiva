@@ -10,10 +10,10 @@ namespace Kiva.Tests
         [Test]
         public void ImportedCostumeUsesTheOriginalOpaqueAndTransparentGroups()
         {
-            if (!Resources.Load<TextAsset>("Laevat/OverviewStudio"))
+            if (!TestContent.Load<TextAsset>("Laevat/OverviewStudio"))
                 Assert.Ignore("The local Laevat rendering pack is not installed.");
 
-            var renderer = Resources.Load<GameObject>("Laevat/Model").GetComponentInChildren<SkinnedMeshRenderer>();
+            var renderer = TestContent.Load<GameObject>("Laevat/Model").GetComponentInChildren<SkinnedMeshRenderer>();
             var mesh = renderer.sharedMesh;
             var materials = renderer.sharedMaterials;
             Assert.That(mesh.subMeshCount, Is.EqualTo(materials.Length));

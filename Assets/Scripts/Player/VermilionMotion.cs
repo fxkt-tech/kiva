@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Kiva.Core;
 using Kiva.Lobby;
 
 namespace Kiva.Player
@@ -44,16 +45,17 @@ namespace Kiva.Player
         public bool CanLeaveLanding => IsLanding && elapsed >= MoveAfterLanding;
         public Footfall Step { get; private set; }
 
-        public VermilionMotion(Transform root, MechDefinition profile = null)
+        // The scope must already hold the character's Locomotion folder.
+        public VermilionMotion(Transform root, MechDefinition profile, AssetScope assets)
         {
             model = root.gameObject;
             audio = root.GetComponentInParent<PlayerAudio>();
-            string clips = (profile ? profile.AssetFolder : "Vermilion") + "/Locomotion/";
+            string clips = (profile ? profile.AssetFolder : MechDefinition.DefaultFolder) + "/Locomotion/";
             string prefix = profile ? profile.ActionPrefix : "a_actor_azrila_";
             authoredProfile = profile;
-            AnimationClip Load(string name) => Resources.Load<AnimationClip>(clips + name);
-            walk = Resources.Load<AnimationClip>(clips + (profile ? "walk_loop" : "ember_walk_loop"));
-            run = Resources.Load<AnimationClip>(clips + (profile ? "run_loop" : "ember_run_loop"));
+            AnimationClip Load(string name) => assets.Get<AnimationClip>(clips + name);
+            walk = Load(profile ? "walk_loop" : "ember_walk_loop");
+            run = Load(profile ? "run_loop" : "ember_run_loop");
             standingTakeoff = Load(prefix + "idle_jump_start_l");
             runningTakeoff = Load(prefix + "run_jump_start_l");
             landing = Load(prefix + "idle_jump_land_l");

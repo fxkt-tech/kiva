@@ -49,9 +49,9 @@ namespace Kiva.Tests
         public void MovementFollowsBothSourceArms(string clipName, int frame,
             Vector3 leftElbow, Vector3 leftWrist, Vector3 rightElbow, Vector3 rightWrist)
         {
-            var prefab = Resources.Load<GameObject>("Laevat/Model");
+            var prefab = TestContent.Load<GameObject>("Laevat/Model");
             if (!prefab) Assert.Ignore("The local character pack is not installed.");
-            var clip = Resources.Load<AnimationClip>("Laevat/Locomotion/" + clipName);
+            var clip = TestContent.Load<AnimationClip>("Laevat/Locomotion/" + clipName);
             Assert.That(clip, Is.Not.Null);
             var model = Object.Instantiate(prefab);
             try
@@ -81,9 +81,9 @@ namespace Kiva.Tests
         [TestCase("run_stop_r",  -.03346f,  .0594f, -.01653f)]
         public void StopPoseKeepsOnlyRootRelativePelvisTravel(string name, float entry, float braking, float settled)
         {
-            var prefab = Resources.Load<GameObject>("Laevat/Model");
+            var prefab = TestContent.Load<GameObject>("Laevat/Model");
             if (!prefab) Assert.Ignore("The local character pack is not installed.");
-            var clip = Resources.Load<AnimationClip>("Laevat/Locomotion/" + name);
+            var clip = TestContent.Load<AnimationClip>("Laevat/Locomotion/" + name);
             Assert.That(clip, Is.Not.Null);
             var model = Object.Instantiate(prefab);
             try
@@ -109,7 +109,7 @@ namespace Kiva.Tests
         [TestCase("R")]
         public void BootHeelAndForefootMeetTheSourceGroundPlane(string side)
         {
-            var prefab = Resources.Load<GameObject>("Laevat/Model");
+            var prefab = TestContent.Load<GameObject>("Laevat/Model");
             if (!prefab) Assert.Ignore("The local character pack is not installed.");
             var model = Object.Instantiate(prefab);
             var baked = new Mesh();

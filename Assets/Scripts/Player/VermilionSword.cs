@@ -10,7 +10,9 @@ namespace Kiva.Player
 {
     internal sealed class VermilionSword
     {
-        const string VoicePath = "Vermilion/Voices/Chinese/chr_0009_azrila_combat_attack_last_0";
+        const string VoicePath = MechDefinition.DefaultFolder + "/Voices/Chinese/chr_0009_azrila_combat_attack_last_0";
+        // Finisher voices of the default character, loaded by address rather than with its whole voice folder.
+        internal static readonly string[] DefaultVoices = { VoicePath + "1", VoicePath + "2" };
         const float BladeTrailLeadTime = .13f;
         const float AuthoredWalkSpeed = 1.08f;
         enum AirAttack { None, Start, Fall, Land }
@@ -71,13 +73,13 @@ namespace Kiva.Player
             strike >= 0 && (queued || elapsed < timings[strike].move);
 
         public static VermilionSword Load(Transform root, VermilionMotion motion, PlayerAudio audio, MechDefinition profile,
-            ModuleDefinition definition, SwordPracticeTarget target)
+            ModuleDefinition definition, SwordPracticeTarget target, AssetScope assets)
         {
             if (!definition || definition.ModelParts == null || definition.ModelParts.Length == 0 || !definition.ModelParts[0]) return null;
             var joints = root.GetComponentsInChildren<Transform>(true);
             var wrist = Array.Find(joints, joint => joint.name == "手首.R");
             if (!wrist) return null;
-            string folder = profile ? profile.AssetFolder : "Vermilion";
+            string folder = profile ? profile.AssetFolder : MechDefinition.DefaultFolder;
             string prefix = profile ? profile.ActionPrefix : "a_actor_azrila_";
             bool custom = profile && profile.SwordStrikeTimings.Length > 0;
             var settings = custom
@@ -93,20 +95,22 @@ namespace Kiva.Player
             var attacks = new AnimationClip[settings.Length];
             for (int i = 0; i < combo; i++)
             {
-                attacks[i] = Resources.Load<AnimationClip>($"{folder}/Actions/{prefix}battle_attack_{i + 1:00}");
+                attacks[i] = assets.Get<AnimationClip>($"{folder}/Actions/{prefix}battle_attack_{i + 1:00}");
                 if (!attacks[i] || attacks[i].length < settings[i].contactEnd) return null;
             }
             if (combo < attacks.Length)
             {
-                attacks[combo] = Resources.Load<AnimationClip>($"{folder}/Actions/{prefix}battle_dash_attack");
+                attacks[combo] = assets.Get<AnimationClip>($"{folder}/Actions/{prefix}battle_dash_attack");
                 if (attacks[combo] && attacks[combo].length < settings[combo].contactEnd) attacks[combo] = null;
             }
-            return new VermilionSword(root.parent, wrist, definition, joints, motion, audio, attacks, profile, settings, combo, target);
+            return new VermilionSword(root.parent, wrist, definition, joints, motion, audio, attacks, profile, settings, combo,
+                target, assets);
         }
 
         VermilionSword(Transform owner, Transform wrist, ModuleDefinition definition, Transform[] joints,
             VermilionMotion motion, PlayerAudio audio, AnimationClip[] attacks, MechDefinition profile,
-            (float swing, float contactEnd, float chain, float move)[] timings, int comboLength, SwordPracticeTarget target)
+            (float swing, float contactEnd, float chain, float move)[] timings, int comboLength, SwordPracticeTarget target,
+            AssetScope assets)
         {
             this.owner = owner;
             this.target = target;
@@ -119,18 +123,18 @@ namespace Kiva.Player
             bladeReach = definition.BladeReach;
             twoHanded = definition.TwoHanded;
             authoredLocomotion = profile;
-            string folder = profile ? profile.AssetFolder : "Vermilion";
+            string folder = profile ? profile.AssetFolder : MechDefinition.DefaultFolder;
             string prefix = profile ? profile.ActionPrefix : "a_actor_azrila_";
             string motions = folder + (profile ? "/Actions/" : "/SwordMotion/");
-            AnimationClip LoadMotion(string name) => Resources.Load<AnimationClip>(motions + name);
+            AnimationClip LoadMotion(string name) => assets.Get<AnimationClip>(motions + name);
             string gaits = profile ? folder + "/Locomotion/" : motions;
-            AnimationClip LoadGait(string name) => Resources.Load<AnimationClip>(gaits + name);
+            AnimationClip LoadGait(string name) => assets.Get<AnimationClip>(gaits + name);
             idle = LoadMotion(prefix + "battle_loop");
             stopLeft = LoadGait(prefix + "battle_walk_stop_l");
             stopRight = LoadGait(prefix + "battle_walk_stop_r");
-            airStart = Resources.Load<AnimationClip>(folder + "/Actions/" + prefix + "battle_air_atk_start");
-            airLoop = Resources.Load<AnimationClip>(folder + "/Actions/" + prefix + "battle_air_atk_loop");
-            airLand = Resources.Load<AnimationClip>(folder + "/Actions/" + prefix + "battle_air_atk_end");
+            airStart = assets.Get<AnimationClip>(folder + "/Actions/" + prefix + "battle_air_atk_start");
+            airLoop = assets.Get<AnimationClip>(folder + "/Actions/" + prefix + "battle_air_atk_loop");
+            airLand = assets.Get<AnimationClip>(folder + "/Actions/" + prefix + "battle_air_atk_end");
             walks = Array.ConvertAll(VermilionMotion.WalkDirections, direction => LoadGait("a_actor_lady_battle_walk_loop_" + direction));
             model = definition.AttachSword(wrist, VermilionBird.ModelLayer);
             motion.TrackWeapon(model, walks[0] ? walks[0] : idle);
@@ -142,10 +146,10 @@ namespace Kiva.Player
             foley = audio.CreateSfxSource(wrist.gameObject);
             foley.volume = .25f;
             voice = AudioManager.Instance.CreateCharacterVoice(wrist.gameObject);
-            swings = LoadEffects(folder, "Swing", attacks.Length);
-            cloth = LoadEffects(folder, "Foley", attacks.Length);
-            impacts = LoadEffects(folder, "Impact", attacks.Length);
-            GameObject LoadVisual(string name) => Resources.Load<GameObject>(folder + "/AttackVisuals/" + name);
+            swings = LoadEffects(assets, folder, "Swing", attacks.Length);
+            cloth = LoadEffects(assets, folder, "Foley", attacks.Length);
+            impacts = LoadEffects(assets, folder, "Impact", attacks.Length);
+            GameObject LoadVisual(string name) => assets.Get<GameObject>(folder + "/AttackVisuals/" + name);
             attackVisuals = new (GameObject, GameObject, GameObject, GameObject)[attacks.Length];
             for (int i = 0; i < attackVisuals.Length; i++)
             {
@@ -156,19 +160,19 @@ namespace Kiva.Player
             airTrail = LoadVisual("Plunge/Trail");
             airImpact = LoadVisual("Plunge/Impact");
             airHit = LoadVisual("Plunge/Hit");
-            airSwingSound = Resources.Load<AudioClip>(folder + "/AttackAudio/AirSwing");
-            airLandSound = Resources.Load<AudioClip>(folder + "/AttackAudio/AirLand");
-            airHitSound = Resources.Load<AudioClip>(folder + "/AttackAudio/AirHit");
-            sharedImpact = Resources.Load<AudioClip>(folder + "/AttackAudio/SharedImpact");
-            voices = profile ? Resources.LoadAll<AudioClip>(folder + "/AttackAudio/Finisher") :
-                new[] { Resources.Load<AudioClip>(VoicePath + "1"), Resources.Load<AudioClip>(VoicePath + "2") };
+            airSwingSound = assets.Get<AudioClip>(folder + "/AttackAudio/AirSwing");
+            airLandSound = assets.Get<AudioClip>(folder + "/AttackAudio/AirLand");
+            airHitSound = assets.Get<AudioClip>(folder + "/AttackAudio/AirHit");
+            sharedImpact = assets.Get<AudioClip>(folder + "/AttackAudio/SharedImpact");
+            voices = profile ? assets.GetAll<AudioClip>(folder + "/AttackAudio/Finisher") :
+                Array.ConvertAll(DefaultVoices, assets.Get<AudioClip>);
         }
 
-        static AudioClip[] LoadEffects(string folder, string kind, int count)
+        static AudioClip[] LoadEffects(AssetScope assets, string folder, string kind, int count)
         {
             var clips = new AudioClip[count];
             for (int i = 0; i < clips.Length; i++)
-                clips[i] = Resources.Load<AudioClip>($"{folder}/AttackAudio/{kind}{i + 1}");
+                clips[i] = assets.Get<AudioClip>($"{folder}/AttackAudio/{kind}{i + 1}");
             return clips;
         }
 

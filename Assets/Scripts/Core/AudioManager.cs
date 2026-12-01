@@ -29,10 +29,10 @@ namespace Kiva.Core
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetInstance() => Instance = null;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void Bootstrap()
+        // Called by GameAssets once the startup content is loaded.
+        internal static void Spawn()
         {
-            if (!Instance) Instantiate(Resources.Load<GameObject>("Audio/AudioManager"));
+            if (!Instance) Instantiate(GameAssets.Get<GameObject>("Audio/AudioManager"));
         }
 
         void Awake()

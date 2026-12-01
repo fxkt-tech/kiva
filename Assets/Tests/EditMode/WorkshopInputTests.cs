@@ -39,7 +39,7 @@ namespace Kiva.Tests
         [Test]
         public void EveryActionTheReaderUsesExists()
         {
-            Assert.That(GameInput.Asset, Is.Not.Null, "Resources/" + GameInput.AssetPath);
+            Assert.That(GameInput.Asset, Is.Not.Null, "Addressables " + GameInput.AssetPath);
             foreach (var name in new[] { "Move", "Walk", "Look", "LookStick", "Jump", "Jetpack", "Boost", "Attack", "Primary", "Secondary",
                          "Tool1", "Tool2", "Tool3", "CycleScroll", "CyclePrevious", "CycleNext", "Retry", "Restart" })
                 Assert.That(GameInput.Action(name), Is.Not.Null, name);
