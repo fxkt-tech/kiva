@@ -6,6 +6,7 @@ namespace Kiva.Lighting
 {
     public sealed class ArenaLampShadows : MonoBehaviour
     {
+        [Tooltip("阴影预算按观察相机分配，关卡里的灯都在这个布局下面。")]
         [SerializeField] WorkshopLayout layout;
         (Light light, LightShadows mode, float strength)[] lamps;
 

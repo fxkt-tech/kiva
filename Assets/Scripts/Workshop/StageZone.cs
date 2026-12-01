@@ -4,6 +4,7 @@ namespace Kiva.Workshop
 {
     public sealed class StageZone : MonoBehaviour
     {
+        [Tooltip("场景里显示这个范围的线框颜色。")]
         [SerializeField] Color gizmoColor = Color.cyan;
 
         public bool Contains(Vector3 world)

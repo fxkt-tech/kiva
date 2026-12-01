@@ -10,9 +10,13 @@ namespace Kiva.Workshop
 {
     public sealed class FerryPuzzle : MonoBehaviour
     {
+        [Tooltip("角色的移动、相机和输入。")]
         [SerializeField] WorkshopMotor motor;
+        [Tooltip("时空枪放出的一对门。")]
         [SerializeField] PortalWindow[] windows;
+        [Tooltip("可安装的装置：弹弹菇和风扇。")]
         [SerializeField] PaperDevice[] devices;
+        [Tooltip("安装位置的预览线框。")]
         [SerializeField] PlacementPreview preview;
         WorkshopLayout layout;
         WorkshopLevel current;

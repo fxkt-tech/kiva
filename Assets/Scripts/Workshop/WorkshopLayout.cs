@@ -6,10 +6,15 @@ namespace Kiva.Workshop
 {
     public sealed class WorkshopLayout : MonoBehaviour
     {
+        [Tooltip("这个布局对应的关卡数据。")]
         [SerializeField] WorkshopLevel definition;
+        [Tooltip("固定方块和可动方块的模板。")]
         [SerializeField] WorkshopBlock fixedBlock, movingBlock;
+        [Tooltip("检查点、补给区和出口的预制体。")]
         [SerializeField] GameObject checkpointPrefab, supplyPrefab, exitPrefab;
+        [Tooltip("出生点和检查点的位置。")]
         [SerializeField] Transform spawn, checkpoint;
+        [Tooltip("补给区和出口的范围。")]
         [SerializeField] StageZone supply, exit;
         public WorkshopLevel Definition => definition;
         public Transform Spawn => spawn;

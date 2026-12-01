@@ -13,8 +13,11 @@ namespace Kiva.Portals
         static readonly Quaternion HalfTurn = Quaternion.Euler(0, 180, 0);
         readonly Plane[] frustum = new Plane[6];
         readonly List<View> views = new List<View>();
+        [Tooltip("门关闭（或超出层数）时显示的纸面材质。")]
         [SerializeField] Material paper;
+        [Tooltip("门内画面使用的着色器。")]
         [SerializeField] Shader windowShader;
+        [Tooltip("门面的渲染器，网格在运行时生成。")]
         [SerializeField] MeshRenderer surface;
 
         Mesh mesh;

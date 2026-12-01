@@ -5,8 +5,10 @@ namespace Kiva.Workshop
 {
     public sealed class PaperDevice : MonoBehaviour
     {
+        [Tooltip("装置类型：风扇或弹弹菇。")]
         [SerializeField] WorkshopTool kind;
         WorkshopFace host;
+        [Tooltip("风扇叶片或弹弹菇顶部，跟随推力转动或压扁。")]
         [SerializeField] Transform rotor;
         readonly HashSet<Rigidbody> bounced = new HashSet<Rigidbody>();
         float pulse;

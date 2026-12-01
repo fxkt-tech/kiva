@@ -6,6 +6,7 @@ namespace Kiva.Lighting
     [DisallowMultipleComponent]
     public sealed class LightOrbit : MonoBehaviour
     {
+        [Tooltip("绕自身 Y 轴转一圈的秒数。")]
         [SerializeField, Min(.01f)] float periodSeconds = 60f;
         Quaternion initialRotation;
         double startedAt;

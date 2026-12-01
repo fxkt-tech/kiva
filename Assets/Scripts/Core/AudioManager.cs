@@ -14,8 +14,15 @@ namespace Kiva.Core
             public AudioClip clip;
         }
 
+        [Header("曲目")]
+        [Tooltip("大厅歌单，顺序就是下拉列表的顺序。")]
         [SerializeField] Track[] lobbyTracks;
-        [SerializeField] AudioClip gameplayMusic, buttonClick;
+        [Tooltip("关卡循环曲。")]
+        [SerializeField] AudioClip gameplayMusic;
+        [Tooltip("按钮点击音效。")]
+        [SerializeField] AudioClip buttonClick;
+        [Header("混音")]
+        [Tooltip("音乐、界面音效和角色语音分别送到哪个混音器分组；音量由设置页调节。")]
         [SerializeField] AudioMixerGroup musicGroup, uiGroup, voiceGroup;
         AudioSource current, outgoing, ui;
         Transform listenerView;

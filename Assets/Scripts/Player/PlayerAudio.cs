@@ -25,10 +25,16 @@ namespace Kiva.Player
         // Footsteps and jump foley shared by every character.
         internal const string MovementAudio = MechDefinition.DefaultFolder + "/MovementAudio";
         const string OriginalMovement = MovementAudio + "/";
+        [Header("音源")]
+        [Tooltip("脚步和动作音效的混音分组。")]
         [SerializeField] AudioMixerGroup sfxGroup;
+        [Tooltip("起跳和落地的后备音效：角色素材里没有对应地面的片段时播放。")]
         [SerializeField] AudioClip jump, land;
+        [Tooltip("空中风声循环、贴墙摩擦声，以及高速落在金属面上的声音。")]
         [SerializeField] AudioClip wind, scrape, metalLanding;
+        [Tooltip("按地面材质配置的脚步片段。")]
         [SerializeField] Footsteps[] footsteps;
+        [Tooltip("每走过这段距离播放一次脚步声。")]
         [SerializeField, Min(.1f)] float stride = .95f;
         AudioSource source, airflow, rubbing;
         MovementClips[] original;

@@ -9,6 +9,7 @@ namespace Kiva.Workshop
     {
         readonly HashSet<WorkshopFace> holes = new HashSet<WorkshopFace>();
         WorkshopFace[] faces;
+        [Tooltip("关合状态下使用的整体碰撞盒；开门后换成分面碰撞。")]
         [SerializeField] BoxCollider solid;
         PhysicsMaterial finish;
 

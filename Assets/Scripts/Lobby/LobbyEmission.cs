@@ -8,8 +8,11 @@ namespace Kiva.Lobby
 {
     public sealed class LobbyEmission : MonoBehaviour
     {
+        [Tooltip("发光合成的基础材质。")]
         [SerializeField] Material emissionMaterial;
+        [Tooltip("把界面画面和发光合并起来的着色器。")]
         [SerializeField] Shader compositeShader;
+        [Tooltip("显示合成结果的界面图：渲染完成后它们都换成合成纹理和材质。")]
         [SerializeField] RawImage[] graphics;
 
         RenderTexture output;

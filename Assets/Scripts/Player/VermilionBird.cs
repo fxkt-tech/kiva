@@ -9,7 +9,9 @@ namespace Kiva.Player
     public sealed class VermilionBird : MonoBehaviour
     {
         public const int ModelLayer = 8; // VermilionBird in TagManager.
+        [Tooltip("纸鸟身体的羽冠和尾羽；绑定角色模型后羽冠会隐藏。")]
         [SerializeField] Transform plumage, tail;
+        [Tooltip("纸鸟的两侧翅膀、双脚和眼睛，左右各一，顺序一致；绑定角色模型后双脚会隐藏。")]
         [SerializeField] Transform[] wings, feet, eyes;
         float stride, strideWeight, runWeight, airborneTime, landing;
         VermilionModel model;

@@ -13,8 +13,11 @@ namespace Kiva.Lobby
     {
         [Tooltip("留空表示待开放。关卡的场景必须在构建列表里启用。")]
         [SerializeField] LevelDefinition level;
+        [Tooltip("卡片上的关卡预览图。")]
         [SerializeField] RawImage preview;
+        [Tooltip("关卡名。")]
         [SerializeField] Text title;
+        [Tooltip("卡片编号。")]
         [SerializeField] Text number;
         static readonly Color RestCover = new Color32(216, 219, 220, 255);
         static readonly Color RestNumber = new Color32(199, 201, 198, 255);

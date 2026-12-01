@@ -8,7 +8,9 @@ namespace Kiva.Lobby
     // One highlight responds to both hover and keyboard focus.
     public sealed class LobbyPlaqueFocus : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandler, IPointerExitHandler, ISelectHandler, IDeselectHandler
     {
+        [Tooltip("悬停或选中时显示的描边。")]
         [SerializeField] CanvasGroup highlight;
+        [Tooltip("鼠标悬停时同时把键盘焦点移过来。")]
         [SerializeField] bool selectOnHover;
         bool pointerOver, selected;
 

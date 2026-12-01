@@ -7,18 +7,29 @@ namespace Kiva.Player
         enum Thrust { Hover, Directional, Up }
 
         [Header("Flight (metres and seconds)")]
+        [Tooltip("起飞后垂直速度至少抬到多少。")]
         [SerializeField, Min(0)] float ignitionSpeed = 7.2f;
+        [Tooltip("悬停时把水平速度拉向巡航速度、把垂直速度压向 0 的加速度。")]
         [SerializeField, Min(.1f)] float hoverBrake = 13f;
+        [Tooltip("悬停时跟着移动输入的水平速度。")]
         [SerializeField, Min(0)] float cruiseSpeed = 5.4f;
+        [Tooltip("点按推进时的瞬时速度。")]
         [SerializeField, Min(0)] float burstSpeed = 5f;
+        [Tooltip("持续加力时每秒增加的速度。")]
         [SerializeField, Min(0)] float boostAcceleration = 17f;
+        [Tooltip("持续加力的最高速度。")]
         [SerializeField, Min(.1f)] float boostSpeed = 15f;
         [Header("Exhaust")]
+        [Tooltip("尾焰节点；它会被拉长以表现推力，位置也用于检测贴地的气流冲刷。")]
         [SerializeField] Transform plumes;
+        [Tooltip("地面气流冲刷用的面片和材质。")]
         [SerializeField] Mesh washQuad;
         [SerializeField] Material washMaterial;
+        [Tooltip("喷气循环音源，音量和音高跟着推力变化。")]
         [SerializeField] AudioSource engine;
+        [Tooltip("点按推进的爆音。")]
         [SerializeField] AudioClip burst;
+        [Tooltip("点火、升力、熄火和加力音效。")]
         [SerializeField] AudioClip ignition, lift, cutoff, afterburn;
 
         public bool Powered { get; private set; }

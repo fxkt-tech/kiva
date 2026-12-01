@@ -11,8 +11,11 @@ namespace Kiva.Lobby
 {
     public sealed class LobbyLevelSelection : MonoBehaviour, IScreen
     {
+        [Tooltip("取消键和返回时选中的按钮。")]
         [SerializeField] Button back;
+        [Tooltip("打开和关闭时渐变用的画布组。")]
         [SerializeField] CanvasGroup fade;
+        [Tooltip("页面内容根节点，面包屑画在这里。")]
         [SerializeField] RectTransform content;
         Button initialFocus;
         Action close;

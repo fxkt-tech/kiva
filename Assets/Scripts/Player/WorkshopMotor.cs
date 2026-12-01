@@ -35,7 +35,9 @@ namespace Kiva.Player
         public Vector3 EntryCenter { get; private set; }
         public Vector3 ExitCenter { get; private set; }
         double exitTick = double.NegativeInfinity;
+        [Tooltip("角色模型与动作。")]
         [SerializeField] VermilionBird bird;
+        [Tooltip("喷气背包，决定飞行时的推力和音效。")]
         [SerializeField] RocketPack jetpack;
         WorkshopPortals portals;
         PlayerAudio movementAudio;

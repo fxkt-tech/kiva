@@ -10,7 +10,9 @@ namespace Kiva.Workshop
     {
         const float CelebrationSeconds = 2.4f;
 
+        [Tooltip("关卡的玩法、角色和装置。")]
         [SerializeField] FerryPuzzle level;
+        [Tooltip("关卡的布局与出生点。")]
         [SerializeField] WorkshopLayout layout;
         [Tooltip("返回大厅时加载的场景。")]
         [SerializeField] SceneReference lobby = new SceneReference();

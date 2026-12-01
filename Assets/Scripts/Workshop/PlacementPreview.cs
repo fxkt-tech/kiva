@@ -4,6 +4,7 @@ namespace Kiva.Workshop
 {
     public sealed class PlacementPreview : MonoBehaviour
     {
+        [Tooltip("第一条画安装范围的圆环，其余画弹弹菇和风扇的朝向箭头。")]
         [SerializeField] LineRenderer[] lines;
         WorkshopTool lastTool = (WorkshopTool)(-1);
 

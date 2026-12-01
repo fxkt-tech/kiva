@@ -22,7 +22,9 @@ namespace Kiva.UI
         static readonly Color Muted = new Color32(193, 195, 191, 255);
         static readonly Color Rail = new Color32(86, 88, 87, 255);
 
+        [Tooltip("设置页的面板，按它的尺寸重新排版。")]
         [SerializeField] RectTransform page;
+        [Tooltip("准星预览里用的关卡截图。")]
         [SerializeField] Texture2D workshopView;
         readonly List<Selectable[]> navigationRows = new List<Selectable[]>();
         readonly Dictionary<FocusKey, Selectable> focusTargets = new Dictionary<FocusKey, Selectable>();

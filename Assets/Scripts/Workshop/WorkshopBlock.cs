@@ -6,8 +6,11 @@ namespace Kiva.Workshop
     // Six editable surfaces, in grid-neighbour order (left, right, bottom, top, back, front).
     public sealed class WorkshopBlock : MonoBehaviour
     {
+        [Tooltip("六个面，按左、右、下、上、后、前的顺序排列。")]
         [SerializeField] MeshRenderer[] surfaces;
+        [Tooltip("白面、岩石、金属、水晶、水和玻璃的材质。")]
         [SerializeField] Material plaster, rock, metal, crystal, water, glass;
+        [Tooltip("六个面各自的材质，按上面的面顺序编码。")]
         [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("white")] BlockFaces faces;
         public BlockFaces Faces => faces;
 
