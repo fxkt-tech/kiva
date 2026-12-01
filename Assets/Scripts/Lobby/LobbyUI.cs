@@ -75,8 +75,12 @@ namespace Kiva.Lobby
             });
         }
 
-        // Nothing sits below the lobby home, so cancel there does nothing.
-        public override void Back() => CloseLevels();
+        public override void Back()
+        {
+            // The music dropdown is a uGUI popup outside the screen stack.
+            if (music.GetComponentInChildren<Toggle>()) music.Hide();
+            else OpenSettings();
+        }
 
         void OpenSettings()
         {

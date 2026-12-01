@@ -202,6 +202,55 @@ namespace Kiva.Tests
         }
 
         [UnityTest]
+        public IEnumerator EscapeInTheLobbyOpensAndClosesSettings()
+        {
+            yield return OpenLobby();
+            var lobby = Find<LobbyUI>();
+            var gear = ButtonNamed(lobby, "设置");
+            var music = lobby.GetComponentInChildren<Dropdown>();
+            var background = InputSystem.settings.backgroundBehavior;
+#if UNITY_EDITOR
+            var editorRouting = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            IEnumerator Escape()
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+            }
+            try
+            {
+                if (music.interactable)
+                {
+                    music.Show();
+                    Assert.That(music.GetComponentInChildren<Toggle>(), Is.Not.Null);
+                    yield return Escape();
+                    yield return Until(() => !music.GetComponentInChildren<Toggle>(), "收起音乐列表");
+                    Assert.That(Find<SettingsPanel>(), Is.Null);
+                }
+                yield return Escape();
+                yield return Until(() => Find<SettingsPanel>(), "Esc 打开大厅设置");
+                Assert.That(UIManager.Instance.IsTop(Find<SettingsPanel>()), Is.True);
+                yield return Escape();
+                yield return Until(() => !Find<SettingsPanel>(), "Esc 关闭大厅设置");
+                Assert.That(UIManager.Instance.IsTop(lobby), Is.True);
+                Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(gear.gameObject));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.settings.backgroundBehavior = background;
+#if UNITY_EDITOR
+                InputSystem.settings.editorInputBehaviorInPlayMode = editorRouting;
+#endif
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RightClickClosesTheChoiceListBeforeLeavingSettings()
         {
             yield return OpenLobby();
