@@ -156,16 +156,16 @@ namespace Kiva.Core
         }
 
         public static readonly SettingItem[] Items = {
-            SettingItem.Slider("音频", "总音量", s => s.masterVolume, (s, v) => s.masterVolume = v, 0, 100, 1, "0"),
-            SettingItem.Slider("音频", "背景音乐", s => s.musicVolume, (s, v) => s.musicVolume = v, 0, 100, 1, "0"),
-            SettingItem.Slider("音频", "界面音效", s => s.uiVolume, (s, v) => s.uiVolume = v, 0, 100, 1, "0"),
-            SettingItem.Slider("音频", "动作音效", s => s.sfxVolume, (s, v) => s.sfxVolume = v, 0, 100, 1, "0"),
-            SettingItem.Slider("音频", "角色语音", s => s.voiceVolume, (s, v) => s.voiceVolume = v, 0, 100, 1, "0"),
-            SettingItem.Slider("操作", "鼠标灵敏度", s => s.sensitivity, (s, v) => s.sensitivity = v, .2f, 3, .1f, "0.0")
+            SettingItem.Slider(SettingCategory.Audio, "总音量", s => s.masterVolume, (s, v) => s.masterVolume = v, 0, 100, 1, "0"),
+            SettingItem.Slider(SettingCategory.Audio, "背景音乐", s => s.musicVolume, (s, v) => s.musicVolume = v, 0, 100, 1, "0"),
+            SettingItem.Slider(SettingCategory.Audio, "界面音效", s => s.uiVolume, (s, v) => s.uiVolume = v, 0, 100, 1, "0"),
+            SettingItem.Slider(SettingCategory.Audio, "动作音效", s => s.sfxVolume, (s, v) => s.sfxVolume = v, 0, 100, 1, "0"),
+            SettingItem.Slider(SettingCategory.Audio, "角色语音", s => s.voiceVolume, (s, v) => s.voiceVolume = v, 0, 100, 1, "0"),
+            SettingItem.Slider(SettingCategory.Controls, "鼠标灵敏度", s => s.sensitivity, (s, v) => s.sensitivity = v, .2f, 3, .1f, "0.0")
                 .Help("转动视角的快慢。1.0 是默认手感，数值越大转得越快。"),
-            SettingItem.Toggle("操作", "反转 Y 轴", s => s.invertY, (s, v) => s.invertY = v)
+            SettingItem.Toggle(SettingCategory.Controls, "反转 Y 轴", s => s.invertY, (s, v) => s.invertY = v)
                 .Help("开启后，鼠标向前推视角向下，向后拉视角向上。"),
-            new SettingItem(SettingItem.Kind.Options, "画面", "显示模式", new[] { "窗口", "全屏" }, 0,
+            new SettingItem(SettingItem.Kind.Options, SettingCategory.Display, "显示模式", new[] { "窗口", "全屏" }, 0,
                 s => (s.customDisplay ? !s.windowed : Screen.fullScreen) ? 1 : 0,
                 (s, i) =>
                 {
@@ -174,7 +174,7 @@ namespace Kiva.Core
                 }, null)
                 .Display(s => s.customDisplay, s => s.customDisplay = false)
                 .Help("在窗口与无边框全屏之间切换。").InSection("显示"),
-            new SettingItem(SettingItem.Kind.Resolution, "画面", "画面尺寸", null, 0, null, (s, d) => s.StepResolution(d),
+            new SettingItem(SettingItem.Kind.Resolution, SettingCategory.Display, "画面尺寸", null, 0, null, (s, d) => s.StepResolution(d),
                 s =>
                 {
                     var size = s.Resolution;
@@ -182,23 +182,23 @@ namespace Kiva.Core
                 })
                 .Display(s => s.width > 0 && s.height > 0, s => s.width = s.height = 0)
                 .Help("从常用尺寸和显示器支持的分辨率中选择。").InSection("显示"),
-            SettingItem.Toggle("画面", "垂直同步", s => s.vSync, (s, v) => s.vSync = v)
+            SettingItem.Toggle(SettingCategory.Display, "垂直同步", s => s.vSync, (s, v) => s.vSync = v)
                 .Help("让帧率跟随显示器刷新率，消除画面撕裂，可能略增操作延迟。").InSection("性能"),
-            SettingItem.Choice("画面", "帧率上限", s => s.frameCap, (s, v) => s.frameCap = v,
+            SettingItem.Choice(SettingCategory.Display, "帧率上限", s => s.frameCap, (s, v) => s.frameCap = v,
                 new[] { 0, 30, 60, 120, 144, 240 }, new[] { "不限", "30", "60", "120", "144", "240" })
                 .Help("限制最高帧率，降低发热和风扇噪音。").InSection("性能"),
-            SettingItem.Choice("画面", "阴影精度", s => s.shadowResolution, (s, v) => s.shadowResolution = v,
+            SettingItem.Choice(SettingCategory.Display, "阴影精度", s => s.shadowResolution, (s, v) => s.shadowResolution = v,
                 new[] { 1024, 2048, 4096 }, new[] { "低", "中", "高" })
                 .Help("关卡主光投影的清晰度。进入关卡时生效。").InSection("性能"),
-            SettingItem.Slider("画面", "门中门层数", s => s.portalDepth, (s, v) => s.portalDepth = Mathf.RoundToInt(v), 0, 4, 1, "0")
-                .Help("从一扇门里最多能连续看穿几层门。0 时门内只显示纸面，层数越高越耗性能。").InSection("性能"),
-            SettingItem.Slider("画面", "视野角", s => s.fieldOfView, (s, v) => s.fieldOfView = Mathf.RoundToInt(v), 60, 100, 5, "0")
+            SettingItem.Slider(SettingCategory.Display, "门中门层数", s => s.portalDepth, (s, v) => s.portalDepth = Mathf.RoundToInt(v), 0, 4, 1, "0")
+                .Help("从一扇门里最多能连续看穿几层门。0 时门内只显示纸面，层数越高越耗性能。").InSection("性能").AsList(),
+            SettingItem.Slider(SettingCategory.Display, "视野角", s => s.fieldOfView, (s, v) => s.fieldOfView = Mathf.RoundToInt(v), 60, 100, 5, "0")
                 .Help("视野的宽窄。数值大看得更广，但画面边缘会拉伸。").InSection("镜头"),
-            SettingItem.Toggle("画面", "飞行镜头动效", s => s.flightCamera, (s, v) => s.flightCamera = v)
+            SettingItem.Toggle(SettingCategory.Display, "飞行镜头动效", s => s.flightCamera, (s, v) => s.flightCamera = v)
                 .Help("超过 6 米/秒后，视野逐渐拉宽，画面边缘出现拖影和速度线。制动和碰撞会带来镜头回弹。").InSection("镜头"),
-            SettingItem.Toggle("界面", "准星", s => s.crosshair, (s, v) => s.crosshair = v)
-                .Help("屏幕中央的瞄准标记，同时显示两扇门是否已放置。"),
-            SettingItem.Toggle("界面", "操作提示", s => s.hints, (s, v) => s.hints = v)
+            SettingItem.Toggle(SettingCategory.Interface, "准星", s => s.crosshair, (s, v) => s.crosshair = v)
+                .Help("屏幕中央的瞄准标记，同时显示两扇门是否已放置。").WithCrosshairPreview(),
+            SettingItem.Toggle(SettingCategory.Interface, "操作提示", s => s.hints, (s, v) => s.hints = v)
                 .Help("显示关卡提示和装置无法安装的原因。"),
         };
     }

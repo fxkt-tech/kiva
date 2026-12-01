@@ -164,7 +164,7 @@ namespace Kiva.Lobby
                 _ = modelView.PlayAsync($"{profile.AssetFolder}/{entry.path}", entry.loop, entry.sword)))
                 return;
 
-            if (!modelView.HasCharacterPortrait || profile.AssetFolder != "Vermilion")
+            if (!modelView.HasCharacterPortrait || profile.AssetFolder != MechDefinition.DefaultFolder)
             {
                 Words(actionList.content, "暂无动作", 0, 0, ListWidth, RowHeight, 13, Muted);
                 FinishList(actionList, RowHeight);
@@ -178,15 +178,15 @@ namespace Kiva.Lobby
             foreach (var (group, actions) in ActionGroups)
             {
                 y = ListGroup(actionList, group, y);
-                foreach (var (name, id) in actions)
+                foreach (var (name, id, traits) in actions)
                 {
                     var key = profile.ActionPrefix + id;
                     var path = actionFolder + key;
                     bool available = modelView.HasCharacterPortrait && (availableActions?.Contains(key)
                         ?? GameAssets.Has(path));
-                    if (!available && id == "battle_attack_05") continue;
+                    if (!available && (traits & ClipTraits.Optional) != 0) continue;
                     bool loop = id.EndsWith("_loop", StringComparison.Ordinal);
-                    bool sword = id.Contains("weapon") || (group == "战斗" && id != "battle_dead" && id != "battle_skill_ult_cam");
+                    bool sword = (traits & ClipTraits.Sword) != 0;
                     ListEntry(actionList, name, y, () => _ = modelView.PlayAsync(path, loop, sword), available);
                     y += RowHeight + RowGap;
                 }
@@ -229,41 +229,54 @@ namespace Kiva.Lobby
             return true;
         }
 
-        static readonly (string group, (string name, string id)[] actions)[] ActionGroups =
+        [Flags]
+        enum ClipTraits
+        {
+            None = 0,
+            // Played with the weapon in hand.
+            Sword = 1,
+            // Left out of the list when the character has no such clip.
+            Optional = 2
+        }
+
+        const ClipTraits N = ClipTraits.None, S = ClipTraits.Sword;
+
+        static readonly (string group, (string name, string id, ClipTraits traits)[] actions)[] ActionGroups =
         {
             ("干员界面", new[] {
-                ("总览入场", "ui_overview_start"), ("总览待机", "ui_overview_loop"),
-                ("进入放松", "ui_idle_to_relax"), ("放松待机", "ui_relax_loop"), ("放松互动", "ui_relax_react"),
-                ("特殊待机一", "ui_relax_sp_01"), ("特殊待机二", "ui_relax_sp_02"),
-                ("切到武器", "ui_overview_to_weapon"), ("武器待机", "ui_overview_weapon_loop"),
-                ("武器返回总览", "ui_weapon_to_overview"), ("武器切到装备", "ui_weapon_to_equip_01"),
-                ("切到装备", "ui_overview_to_equip"), ("装备待机", "ui_overview_equip_loop"),
-                ("装备返回总览", "ui_equip_to_overview"), ("切到技能", "ui_overview_to_skill"),
-                ("技能待机", "ui_overview_skill_loop"), ("技能返回总览", "ui_skill_to_overview"),
-                ("切到能力扩延", "ui_overview_to_ungrade"), ("能力扩延待机", "ui_overview_ungrade_loop"),
-                ("能力扩延返回", "ui_ungrade_to_overview")
+                ("总览入场", "ui_overview_start", N), ("总览待机", "ui_overview_loop", N),
+                ("进入放松", "ui_idle_to_relax", N), ("放松待机", "ui_relax_loop", N), ("放松互动", "ui_relax_react", N),
+                ("特殊待机一", "ui_relax_sp_01", N), ("特殊待机二", "ui_relax_sp_02", N),
+                ("切到武器", "ui_overview_to_weapon", S), ("武器待机", "ui_overview_weapon_loop", S),
+                ("武器返回总览", "ui_weapon_to_overview", S), ("武器切到装备", "ui_weapon_to_equip_01", S),
+                ("切到装备", "ui_overview_to_equip", N), ("装备待机", "ui_overview_equip_loop", N),
+                ("装备返回总览", "ui_equip_to_overview", N), ("切到技能", "ui_overview_to_skill", N),
+                ("技能待机", "ui_overview_skill_loop", N), ("技能返回总览", "ui_skill_to_overview", N),
+                ("切到能力扩延", "ui_overview_to_ungrade", N), ("能力扩延待机", "ui_overview_ungrade_loop", N),
+                ("能力扩延返回", "ui_ungrade_to_overview", N)
             }),
             ("待机与对话", new[] {
-                ("对话待机", "dialog_state_idle_loop"), ("点头", "dialog_virtual_single_idle_nod"),
-                ("戴上耳机", "dialog_virtual_state_earphone_start"), ("戴耳机待机", "dialog_virtual_state_earphone_loop"),
-                ("摘下耳机", "dialog_virtual_state_earphone_end")
+                ("对话待机", "dialog_state_idle_loop", N), ("点头", "dialog_virtual_single_idle_nod", N),
+                ("戴上耳机", "dialog_virtual_state_earphone_start", N), ("戴耳机待机", "dialog_virtual_state_earphone_loop", N),
+                ("摘下耳机", "dialog_virtual_state_earphone_end", N)
             }),
             ("战斗", new[] {
-                ("普攻一段", "battle_attack_01"), ("普攻二段", "battle_attack_02"),
-                ("普攻三段", "battle_attack_03"), ("普攻四段", "battle_attack_04"), ("普攻五段", "battle_attack_05"),
-                ("重击", "battle_power_attack"), ("冲刺攻击", "battle_dash_attack"),
-                ("空中攻击起手", "battle_air_atk_start"), ("空中攻击循环", "battle_air_atk_loop"),
-                ("空中攻击收招", "battle_air_atk_end"), ("战技", "battle_normal_skill"),
-                ("连携技", "battle_combo_skill"), ("终结技", "battle_skill_ult"), ("倒地", "battle_dead"),
-                ("终结技镜头", "battle_skill_ult_cam")
+                ("普攻一段", "battle_attack_01", S), ("普攻二段", "battle_attack_02", S),
+                ("普攻三段", "battle_attack_03", S), ("普攻四段", "battle_attack_04", S),
+                ("普攻五段", "battle_attack_05", S | ClipTraits.Optional),
+                ("重击", "battle_power_attack", S), ("冲刺攻击", "battle_dash_attack", S),
+                ("空中攻击起手", "battle_air_atk_start", S), ("空中攻击循环", "battle_air_atk_loop", S),
+                ("空中攻击收招", "battle_air_atk_end", S), ("战技", "battle_normal_skill", S),
+                ("连携技", "battle_combo_skill", S), ("终结技", "battle_skill_ult", S), ("倒地", "battle_dead", N),
+                ("终结技镜头", "battle_skill_ult_cam", N)
             }),
             ("交互", new[] {
-                ("坐下", "interact_sit_start"), ("坐姿待机", "interact_sit_loop"),
-                ("起身", "interact_sit_end"), ("特殊坐姿", "interact_sit_sp"),
-                ("坐姿打牌", "interact_sit_playcard_loop"), ("拍照", "interact_camera_01"),
-                ("收礼", "interact_receive_gift"), ("炸弹交互收尾", "interact_bomb_end")
+                ("坐下", "interact_sit_start", N), ("坐姿待机", "interact_sit_loop", N),
+                ("起身", "interact_sit_end", N), ("特殊坐姿", "interact_sit_sp", N),
+                ("坐姿打牌", "interact_sit_playcard_loop", N), ("拍照", "interact_camera_01", N),
+                ("收礼", "interact_receive_gift", N), ("炸弹交互收尾", "interact_bomb_end", N)
             }),
-            ("其他", new[] { ("特殊变换", "uncommon_trs") })
+            ("其他", new[] { ("特殊变换", "uncommon_trs", N) })
         };
 
         protected override void Arrange(float width, float height)

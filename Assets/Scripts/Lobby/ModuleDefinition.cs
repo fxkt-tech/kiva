@@ -8,7 +8,7 @@ namespace Kiva.Lobby
     public sealed class ModuleDefinition : ScriptableObject
     {
         internal const string SunderedPrincePath = "Modules/SunderedPrince";
-        internal bool IsWeapon => name == "SunderedPrince" || sword;
+        internal bool IsWeapon => sword;
 
         [Serializable]
         public struct Entry
@@ -24,6 +24,7 @@ namespace Kiva.Lobby
         [Tooltip("从模型预制体选择用于展示的静态网格，排除尾焰等运行时特效。")]
         [SerializeField] MeshRenderer[] modelParts;
         [SerializeField] Vector2 viewAngles = new Vector2(28, -12);
+        [Tooltip("角色专属武器：不在道具列表里单独列出，卡片使用 UI/WeaponArt 下的同名图。")]
         [SerializeField] bool sword;
         [SerializeField] Vector3 gripPosition = new Vector3(-.008f, .049f, .031f);
         [SerializeField] Quaternion gripRotation = new Quaternion(-.474f, .877f, .068f, .046f).normalized;

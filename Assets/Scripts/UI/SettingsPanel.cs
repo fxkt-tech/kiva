@@ -13,7 +13,10 @@ namespace Kiva.UI
     {
         const float ViewTop = 80, RowHeight = 56, FooterButtonWidth = 115;
         const string ResetLabel = "恢复默认";
-        static readonly string[] Categories = { "画面", "音频", "操作", "界面" };
+        // Indexed by SettingCategory.
+        static readonly string[] CategoryTitles = { "画面", "音频", "操作", "界面" };
+        static readonly string[] DefaultSections = { "关卡显示", "音量", "鼠标与键盘", "关卡显示" };
+        static readonly SettingCategory[] Categories = (SettingCategory[])Enum.GetValues(typeof(SettingCategory));
         static readonly SettingsGraphic.Part[] TabIcons = { SettingsGraphic.Part.Screen, SettingsGraphic.Part.Speaker,
             SettingsGraphic.Part.Controls, SettingsGraphic.Part.Interface };
         static readonly Color Muted = new Color32(193, 195, 191, 255);
@@ -22,6 +25,7 @@ namespace Kiva.UI
         [SerializeField] RectTransform page;
         [SerializeField] Texture2D workshopView;
         readonly List<Selectable[]> navigationRows = new List<Selectable[]>();
+        readonly Dictionary<FocusKey, Selectable> focusTargets = new Dictionary<FocusKey, Selectable>();
         RectTransform rows, overlay;
         CanvasGroup controls, sheet;
         ScrollRect scroll;
@@ -30,7 +34,7 @@ namespace Kiva.UI
         ConfirmationDialog confirmation;
         Action close, leave;
         bool closing, showKeys;
-        string category = Categories[0];
+        SettingCategory category = SettingCategory.Display;
         Vector2 layoutSize;
         bool ConfirmationOpen => confirmation && confirmation.IsOpen;
         float PageWidth => layoutSize.x;
@@ -56,6 +60,38 @@ namespace Kiva.UI
 
         public bool IsOpen => this && isActiveAndEnabled;
 
+        enum Fixed { Back, KeyGuide, Reset, Quit, Lobby, Continue }
+
+        // What to select again after the page is rebuilt: a setting's control (its option index,
+        // or -1 for its only control), a category tab, or one of the fixed buttons.
+        readonly struct FocusKey : IEquatable<FocusKey>
+        {
+            readonly object owner;
+            readonly int part;
+            public FocusKey(object owner, int part = -1)
+            {
+                this.owner = owner;
+                this.part = part;
+            }
+            public bool Equals(FocusKey other) => Equals(owner, other.owner) && part == other.part;
+            public override bool Equals(object obj) => obj is FocusKey other && Equals(other);
+            public override int GetHashCode() => HashCode.Combine(owner, part);
+        }
+
+        T Keyed<T>(T target, object owner, int part = -1) where T : Selectable
+        {
+            focusTargets[new FocusKey(owner, part)] = target;
+            return target;
+        }
+
+        FocusKey? KeyOf(Selectable target)
+        {
+            if (!target) return null;
+            foreach (var pair in focusTargets)
+                if (pair.Value == target) return pair.Key;
+            return null;
+        }
+
         IEnumerator Animate(bool opening)
         {
             if (opening) sheet.alpha = 0;
@@ -68,12 +104,13 @@ namespace Kiva.UI
             if (!opening) close();
         }
 
-        void Draw(float offset = 0, string focusName = null)
+        void Draw(float offset = 0, FocusKey? focus = null)
         {
             Clear(page);
             overlay = null;
             quitButton = null;
             navigationRows.Clear();
+            focusTargets.Clear();
             layoutSize = page.rect.size;
             if (layoutSize.x < 1 || layoutSize.y < 1) return;
             var content = Place(page, "设置内容", 0, 0, PageWidth, layoutSize.y);
@@ -86,7 +123,7 @@ namespace Kiva.UI
             foreach (var item in GameSettings.Items)
             {
                 if (item.category != category) continue;
-                string section = item.Section ?? (category == "音频" ? "音量" : category == "操作" ? "鼠标与键盘" : "关卡显示");
+                string section = item.Section ?? DefaultSections[(int)category];
                 if (section != previousSection)
                 {
                     if (y > 0) y += 8;
@@ -96,19 +133,16 @@ namespace Kiva.UI
                     previousSection = section;
                 }
                 y += Row(item, y);
-                if (item.label == "准星") y += CrosshairPreview(y);
+                if (item.PreviewsCrosshair) y += CrosshairPreview(y);
             }
-            if (category == "操作") y = KeyGuide(y);
+            if (category == SettingCategory.Controls) y = KeyGuide(y);
             rows.sizeDelta = new Vector2(Width, y);
             rows.anchoredPosition = Vector2.up * Mathf.Clamp(offset, 0, Mathf.Max(0, y - ViewHeight));
             if (y > ViewHeight) ScrollRail(content);
 
             Footer(content);
             WireNavigation();
-            foreach (var line in navigationRows)
-                foreach (var item in line)
-                    if (item.name == focusName) { Focus(item); return; }
-            Focus(fallback);
+            Focus(focus is { } key && focusTargets.TryGetValue(key, out var target) ? target : fallback);
         }
 
         static ScrollRect Scroller(Transform parent, string name, float x, float y, float w, float h)
@@ -134,24 +168,26 @@ namespace Kiva.UI
             PageBreadcrumb.Draw(content, Inset, PageWidth - x + 16, "设置");
             for (int i = 0; i < Categories.Length; i++)
             {
-                string tab = Categories[i];
+                var tab = Categories[i];
+                string title = CategoryTitles[(int)tab];
                 bool active = tab == category;
-                var b = ActionButton(content, tab, x + i * tabW, 0, tabW, tabH, active ? Yellow : Ink, () =>
+                var b = Keyed(ActionButton(content, title, x + i * tabW, 0, tabW, tabH, active ? Yellow : Ink, () =>
                 {
                     if (category == tab) return;
                     category = tab;
                     Draw();
-                });
-                Graphic(b.transform, tab + "图标", TabIcons[i], active ? 8 : 29, 14, 25, 25, active ? Ink : Paper);
+                }), tab);
+                Graphic(b.transform, title + "图标", TabIcons[i], active ? 8 : 29, 14, 25, 25, active ? Ink : Paper);
                 if (active)
                 {
-                    Caption(b.transform, tab, 35, 44, tabH, 16, Ink).fontStyle = FontStyle.Bold;
+                    Caption(b.transform, title, 35, 44, tabH, 16, Ink).fontStyle = FontStyle.Bold;
                     fallback = b;
                 }
                 else Panel(b.transform, "分隔", tabW - 1, 17, 1, 19, Rail);
                 tabs[i] = b;
             }
-            var back = ActionButton(content, "返回", PageWidth - Inset - 37, 15, 37, 37, Ink, Back, shape: SettingsGraphic.Part.Plaque);
+            var back = Keyed(ActionButton(content, "返回", PageWidth - Inset - 37, 15, 37, 37, Ink, Back,
+                shape: SettingsGraphic.Part.Plaque), Fixed.Back);
             Graphic(back.transform, "关闭图标", SettingsGraphic.Part.Close, 8, 8, 21, 21, Paper);
             tabs[Categories.Length] = back;
             NavRow(tabs);
@@ -160,18 +196,21 @@ namespace Kiva.UI
         void Footer(RectTransform content)
         {
             var footer = Place(content, "设置操作", Inset, FooterY, Width, 51);
-            if (category != "画面")
+            if (category != SettingCategory.Display)
                 Panel(footer, "分隔线", 0, -7, Width, 1, new Color32(44, 46, 44, 90));
-            var reset = FooterButton(footer, 0, ResetLabel, SettingsGraphic.Part.Reset, PlaqueWhite, ResetCategory);
+            var reset = Keyed(FooterButton(footer, 0, ResetLabel, SettingsGraphic.Part.Reset, PlaqueWhite, ResetCategory),
+                Fixed.Reset);
             if (leave == null)
             {
-                quitButton = FooterButton(footer, Width - FooterButtonWidth, "退出", SettingsGraphic.Part.Power, ExitRed,
-                    OpenQuitDialog, Color.white);
+                quitButton = Keyed(FooterButton(footer, Width - FooterButtonWidth, "退出", SettingsGraphic.Part.Power, ExitRed,
+                    OpenQuitDialog, Color.white), Fixed.Quit);
                 NavRow(reset, quitButton);
             }
             else NavRow(reset,
-                FooterButton(footer, Width - 2 * FooterButtonWidth - 11, "返回大厅", SettingsGraphic.Part.Exit, PlaqueWhite, leave),
-                FooterButton(footer, Width - FooterButtonWidth, "继续", SettingsGraphic.Part.Play, Yellow, Back));
+                Keyed(FooterButton(footer, Width - 2 * FooterButtonWidth - 11, "返回大厅", SettingsGraphic.Part.Exit,
+                    PlaqueWhite, leave), Fixed.Lobby),
+                Keyed(FooterButton(footer, Width - FooterButtonWidth, "继续", SettingsGraphic.Part.Play, Yellow, Back),
+                    Fixed.Continue));
         }
 
         static Button FooterButton(Transform footer, float x, string label, SettingsGraphic.Part icon, Color face, Action action,
@@ -241,7 +280,7 @@ namespace Kiva.UI
             Label(row, label, 21, help ? 3 : 0, Width - ControlWidth - 70, help ? 31 : RowHeight, 20, Paper, Body);
             if (help) Label(row, item.help, 22, 29, Width - ControlWidth - 70, 22, 13, Muted, Body);
             if (item.kind == SettingItem.Kind.Options && item.names.Length == 2) ToggleRow(row, item);
-            else if (item.kind == SettingItem.Kind.Slider && item.label != "门中门层数") SliderRow(row, item);
+            else if (item.kind == SettingItem.Kind.Slider && !item.ListsSteps) SliderRow(row, item);
             else ChoiceRow(row, item);
             return RowHeight + 5;
         }
@@ -255,9 +294,9 @@ namespace Kiva.UI
             {
                 int index = i;
                 bool selected = i == item.Index;
-                string key = item.label + "/" + item.names[i];
-                options[i] = ActionButton(bar.transform, key, i * w / 2, 0, w / 2, 36, selected ? Paper : Color.clear,
-                    () => Change(item, index, key), item.names[i], SettingsGraphic.Part.Pill, selected ? Ink : Paper);
+                options[i] = Keyed(ActionButton(bar.transform, item.label + "/" + item.names[i], i * w / 2, 0, w / 2, 36,
+                    selected ? Paper : Color.clear, () => Change(item, index, new FocusKey(item, index)), item.names[i],
+                    SettingsGraphic.Part.Pill, selected ? Ink : Paper), item, i);
             }
             ListRow(options);
         }
@@ -281,7 +320,7 @@ namespace Kiva.UI
             slider.SetValueWithoutNotify(item.Index);
             var value = Label(row, item.Value, Width - 65, 9, 47, 38, 19, Paper, Body, TextAnchor.MiddleRight);
             slider.onValueChanged.AddListener(v => { item.Choose(Mathf.RoundToInt(v)); value.text = item.Value; });
-            ListRow(slider);
+            ListRow(Keyed(slider, item));
         }
 
         void ChoiceRow(RectTransform row, SettingItem item)
@@ -291,7 +330,7 @@ namespace Kiva.UI
                 () => OpenChoices(item, trigger), shape: SettingsGraphic.Part.Pill);
             Caption(trigger.transform, item.Value, 17, ControlWidth - 55, 36, 17, Ink, TextAnchor.MiddleLeft);
             Graphic(trigger.transform, "展开", SettingsGraphic.Part.Arrow, ControlWidth - 30, 11, 15, 15, Ink);
-            ListRow(trigger);
+            ListRow(Keyed(trigger, item));
         }
 
         void OpenChoices(SettingItem item, Button trigger)
@@ -340,9 +379,9 @@ namespace Kiva.UI
                             settings.SetResolution(sizes[index]);
                             settings.ApplyDisplay();
                             settings.Save();
-                            Draw(rows.anchoredPosition.y, trigger.name);
+                            Draw(rows.anchoredPosition.y, new FocusKey(item));
                         }
-                        else Change(item, index, trigger.name);
+                        else Change(item, index, new FocusKey(item));
                     });
                 Caption(b.transform, title, 15, ControlWidth - 38, optionH, 16, Ink, TextAnchor.MiddleLeft);
                 if (i == selected) Panel(b.transform, "当前值", 0, 0, 5, optionH, Ink);
@@ -385,11 +424,11 @@ namespace Kiva.UI
 
         float KeyGuide(float y)
         {
-            var toggle = ActionButton(rows, "按键说明", 0, y + 8, 148, 35, Paper, () =>
+            var toggle = Keyed(ActionButton(rows, "按键说明", 0, y + 8, 148, 35, Paper, () =>
             {
                 showKeys = !showKeys;
-                Draw(showKeys ? float.MaxValue : rows.anchoredPosition.y, "按键说明");
-            }, showKeys ? "收起按键说明" : "按键说明");
+                Draw(showKeys ? float.MaxValue : rows.anchoredPosition.y, new FocusKey(Fixed.KeyGuide));
+            }, showKeys ? "收起按键说明" : "按键说明"), Fixed.KeyGuide);
             ListRow(toggle);
             y += 52;
             if (!showKeys)
@@ -458,12 +497,12 @@ namespace Kiva.UI
             }
         }
 
-        void Change(SettingItem item, int choice, string focusName)
+        void Change(SettingItem item, int choice, FocusKey focus)
         {
             if (choice == item.Index)
                 return;
             item.Choose(choice);
-            Draw(rows.anchoredPosition.y, focusName);
+            Draw(rows.anchoredPosition.y, focus);
         }
 
         void ResetCategory()
@@ -476,7 +515,7 @@ namespace Kiva.UI
             settings.Apply();
             if (resetDisplay) settings.ApplyDisplay();
             settings.Save();
-            Draw(rows.anchoredPosition.y, ResetLabel);
+            Draw(rows.anchoredPosition.y, new FocusKey(Fixed.Reset));
         }
 
         public void Back()
@@ -504,8 +543,9 @@ namespace Kiva.UI
         {
             if (!closing && !ConfirmationOpen && page.rect.size != layoutSize && page.rect.width > 0 && page.rect.height > 0)
             {
-                var selected = EventSystem.current ? EventSystem.current.currentSelectedGameObject : null;
-                Draw(rows ? rows.anchoredPosition.y : 0, overlay && overlayTrigger ? overlayTrigger.name : selected ? selected.name : null);
+                var selected = EventSystem.current && EventSystem.current.currentSelectedGameObject
+                    ? EventSystem.current.currentSelectedGameObject.GetComponent<Selectable>() : null;
+                Draw(rows ? rows.anchoredPosition.y : 0, KeyOf(overlay && overlayTrigger ? overlayTrigger : selected));
             }
         }
 

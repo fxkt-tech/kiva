@@ -11,11 +11,16 @@ namespace Kiva.Core
             Slider, Options, Resolution
         }
         public readonly Kind kind;
-        public readonly string category, label;
+        public readonly SettingCategory category;
+        public readonly string label;
         public readonly string[] names;
         public readonly int steps;
         public string help;
         public string Section { get; private set; }
+        // A slider whose few steps read better as a drop-down list.
+        public bool ListsSteps { get; private set; }
+        // The settings page shows the crosshair under this row.
+        public bool PreviewsCrosshair { get; private set; }
         // These settings also change the actual game window.
         public bool display;
         readonly Func<GameSettings, int> index;
@@ -24,7 +29,7 @@ namespace Kiva.Core
         Func<GameSettings, bool> changed;
         Action<GameSettings> reset;
 
-        public SettingItem(Kind kind, string category, string label, string[] names, int steps, Func<GameSettings, int> index,
+        public SettingItem(Kind kind, SettingCategory category, string label, string[] names, int steps, Func<GameSettings, int> index,
             Action<GameSettings, int> choose, Func<GameSettings, string> show)
         {
             this.kind = kind;
@@ -46,6 +51,18 @@ namespace Kiva.Core
         public SettingItem Help(string text)
         {
             help = text;
+            return this;
+        }
+
+        public SettingItem AsList()
+        {
+            ListsSteps = true;
+            return this;
+        }
+
+        public SettingItem WithCrosshairPreview()
+        {
+            PreviewsCrosshair = true;
             return this;
         }
         public SettingItem Display(Func<GameSettings, bool> isChanged, Action<GameSettings> forget)
@@ -80,16 +97,16 @@ namespace Kiva.Core
                 choose(settings, index(GameSettings.Defaults));
         }
 
-        public static SettingItem Slider(string category, string label, Func<GameSettings, float> get, Action<GameSettings, float> set,
+        public static SettingItem Slider(SettingCategory category, string label, Func<GameSettings, float> get, Action<GameSettings, float> set,
             float min, float max, float unit, string format)
             => new SettingItem(Kind.Slider, category, label, null, Mathf.RoundToInt((max - min) / unit),
                 s => Mathf.RoundToInt((get(s) - min) / unit), (s, i) => set(s, Mathf.Clamp(min + i * unit, min, max)), s => get(s).ToString(format));
 
-        public static SettingItem Toggle(string category, string label, Func<GameSettings, bool> get, Action<GameSettings, bool> set,
+        public static SettingItem Toggle(SettingCategory category, string label, Func<GameSettings, bool> get, Action<GameSettings, bool> set,
             string off = "关", string on = "开")
             => new SettingItem(Kind.Options, category, label, new[] { off, on }, 0, s => get(s) ? 1 : 0, (s, i) => set(s, i == 1), null);
 
-        public static SettingItem Choice(string category, string label, Func<GameSettings, int> get, Action<GameSettings, int> set,
+        public static SettingItem Choice(SettingCategory category, string label, Func<GameSettings, int> get, Action<GameSettings, int> set,
             int[] values, string[] names)
             => new SettingItem(Kind.Options, category, label, names, values.Length - 1, s => Mathf.Max(0, Array.IndexOf(values, get(s))),
                 (s, i) => set(s, values[i]), null);
