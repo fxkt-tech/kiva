@@ -19,7 +19,7 @@ namespace Kiva.Lobby
         void Play(LevelDefinition level)
         {
             if (!enabled || !level) return;
-            if (UIManager.Instance.LoadScene(level.Scene)) enabled = false;
+            if (UIManager.Instance.LoadScene(level.Scene, level.Title)) enabled = false;
         }
     }
 }

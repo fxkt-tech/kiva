@@ -16,10 +16,11 @@ namespace Kiva.Player
         public MechDefinition Profile { get; }
         public AssetScope Assets { get; } = new AssetScope();
 
-        public static async Awaitable<CharacterAssets> LoadAsync()
+        // Progress, when given, hears 0..1 as the character's content arrives.
+        public static async Awaitable<CharacterAssets> LoadAsync(Action<float> progress = null)
         {
             var character = new CharacterAssets(MechDefinition.Playable);
-            await character.Assets.LoadAsync(Keys(character.Profile));
+            await character.Assets.LoadAsync(progress, Keys(character.Profile));
             return character;
         }
 

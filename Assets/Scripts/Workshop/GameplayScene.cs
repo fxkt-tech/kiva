@@ -36,7 +36,7 @@ namespace Kiva.Workshop
 
         async Awaitable LoadCharacterAsync()
         {
-            var loaded = await CharacterAssets.LoadAsync();
+            var loaded = await CharacterAssets.LoadAsync(ReportLoad);
             if (!this)
             {
                 loaded.Dispose();
@@ -44,6 +44,12 @@ namespace Kiva.Workshop
             }
             character?.Dispose();
             character = loaded;
+        }
+
+        // The loading page shows how much of the character has arrived.
+        static void ReportLoad(float value)
+        {
+            if (UIManager.Instance) UIManager.Instance.SetLoadingContent(value);
         }
 
         void Begin(BattleUI ui)
@@ -80,7 +86,7 @@ namespace Kiva.Workshop
         void ReturnToLobby()
         {
             if (!enabled) return;
-            if (UIManager.Instance.LoadScene(lobby)) enabled = false;
+            if (UIManager.Instance.LoadScene(lobby, "返回大厅")) enabled = false;
         }
     }
 }

@@ -27,6 +27,7 @@ namespace Kiva.Core
         int request;
         bool loading;
         CanvasGroup fade;
+        LoadingScreen progress;
 
         public bool Transitioning { get; private set; }
 
@@ -58,15 +59,24 @@ namespace Kiva.Core
             rightBack.Enable();
             SceneManager.sceneUnloaded += Release;
             fade = CreateFade();
+            // A child of the fade layer, so one CanvasGroup fades the shade and the page together.
+            progress = LoadingScreen.Create(fade.transform);
         }
 
         CanvasGroup CreateFade()
         {
-            var layer = new GameObject("Scene Fade", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster), typeof(CanvasGroup));
+            var layer = new GameObject("Scene Fade", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler),
+                typeof(GraphicRaycaster), typeof(CanvasGroup));
             layer.transform.SetParent(transform, false);
             var canvas = layer.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = short.MaxValue;
+            // The same scale the lobby and pause screens use, so the loading page keeps its size.
+            var scaler = layer.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280, 720);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0f;
             var shade = new GameObject("Shade", typeof(RectTransform), typeof(Image));
             shade.transform.SetParent(layer.transform, false);
             var rect = (RectTransform)shade.transform;
@@ -169,7 +179,7 @@ namespace Kiva.Core
             owner = default;
         }
 
-        public bool LoadScene(SceneReference scene)
+        public bool LoadScene(SceneReference scene, string title = null)
         {
             int index = scene != null ? scene.BuildIndex : -1;
             if (index < 0)
@@ -177,36 +187,52 @@ namespace Kiva.Core
                 Debug.LogError($"无法切换到 {scene}：场景不在构建列表里。");
                 return false;
             }
-            return LoadScene(index);
+            return LoadScene(index, title);
         }
 
         // Fade out, swap scenes, wait for the new scene's screen, then fade back in.
-        public bool LoadScene(int buildIndex)
+        public bool LoadScene(int buildIndex, string title = null)
         {
             if (Transitioning) return false;
-            StartCoroutine(Transition(buildIndex));
+            StartCoroutine(Transition(buildIndex, title));
             return true;
         }
 
-        IEnumerator Transition(int buildIndex)
+        // Screens report their prepare step here so the loading page can show its real progress.
+        public void SetLoadingContent(float value)
+        {
+            if (Transitioning && progress) progress.SetContent(value);
+        }
+
+        IEnumerator Transition(int buildIndex, string title)
         {
             Transitioning = true;
             bool navigation = events.sendNavigationEvents;
             events.sendNavigationEvents = false;
             if (events.currentSelectedGameObject) events.SetSelectedGameObject(null);
             fade.blocksRaycasts = true;
+            progress.Open(title);
             yield return Fade(1);
 
             ClearScreens();
             var operation = SceneManager.LoadSceneAsync(buildIndex);
-            while (operation != null && !operation.isDone) yield return null;
+            while (operation != null && !operation.isDone)
+            {
+                progress.SetScene(operation.progress);
+                yield return null;
+            }
+            progress.SetScene(1f);
             // Start runs on the first frame of the new scene and usually asks for its screen.
             yield return null;
             float giveUp = Time.unscaledTime + MaxScreenWait;
             while (loading && Time.unscaledTime < giveUp) yield return null;
 
+            progress.Finish();
+            while (progress.Holding) yield return null;
+
             events.sendNavigationEvents = navigation;
             yield return Fade(0);
+            progress.Close();
             fade.blocksRaycasts = false;
             Transitioning = false;
         }

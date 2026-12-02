@@ -27,7 +27,11 @@ namespace Kiva.Core
 
         // Loads every asset under the given labels or addresses. Unknown keys load nothing,
         // so missing local content behaves like a missing file did under Resources.
-        public async Awaitable LoadAsync(params string[] keys)
+        public async Awaitable LoadAsync(params string[] keys) => await LoadAsync(null, keys);
+
+        // Report, when given, hears how many of the assets this call had to load have arrived,
+        // one call per asset, so a loading screen can show the real amount of work left.
+        public async Awaitable LoadAsync(Action<float> report, params string[] keys)
         {
             var missing = Unrequested(keys);
             if (missing.Count > 0 && !disposed)
@@ -35,6 +39,7 @@ namespace Kiva.Core
                 if (UseEditorLoader)
                 {
                     LoadFromEditor(missing);
+                    report?.Invoke(1f);
                     return;
                 }
                 foreach (var key in missing) loading.Add(key);
@@ -45,11 +50,13 @@ namespace Kiva.Core
                     var locations = await locate.Task;
                     var pending = Begin(locations);
                     Addressables.Release(locate);
+                    int arrived = 0;
                     foreach (var (address, handle) in pending)
                     {
                         await handle.Task;
                         if (disposed) return;
                         if (handle.Status == AsyncOperationStatus.Succeeded) assets[address] = handle.Result;
+                        if (pending.Count > 0) report?.Invoke((float)++arrived / pending.Count);
                     }
                 }
                 finally
@@ -59,6 +66,7 @@ namespace Kiva.Core
             }
             // Another caller may still be loading some of these keys.
             while (!disposed && Pending(keys)) await Awaitable.NextFrameAsync();
+            report?.Invoke(1f);
         }
 
         public async Awaitable<T> LoadAsync<T>(string address) where T : Object
