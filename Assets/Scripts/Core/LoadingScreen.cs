@@ -4,8 +4,9 @@ using Kiva.UI;
 
 namespace Kiva.Core
 {
-    // The page drawn over the scene fade while a scene loads: where the player is going, a rail
-    // that fills with the work actually done, and a line naming the stage that work belongs to.
+    // The page drawn over the scene fade while a scene loads: key art across the screen, a paper
+    // band along the bottom carrying the destination and the stage, and the progress rail sitting
+    // on the seam between them.
     //
     // It lives under the fade layer so one CanvasGroup fades the shade and the page together, and
     // it is built in code because it must exist before any scene does.
@@ -17,14 +18,18 @@ namespace Kiva.Core
         // How much of the rail each part of the transition owns. Preparing the new screen's
         // content is usually the longer half, so it takes the larger share once the scene lands.
         const float LeaveShare = .05f, SceneShare = .60f, ContentShare = .30f;
-        const float BoxWidth = 560f, BoxHeight = 114f;
-        static readonly Color RailTint = new Color32(39, 40, 40, 255);
-        static readonly Color StageInk = new Color32(150, 154, 168, 255);
+        const float BandHeight = 120f, Margin = 48f, RailHeight = 4f;
+        static readonly Color BandTint = new Color32(246, 246, 242, 255);
+        static readonly Color RailTint = new Color32(214, 211, 204, 255);
+        static readonly Color StageInk = new Color32(122, 124, 120, 255);
+        static readonly string[] Arts = { "Loading/KeyArt1", "Loading/KeyArt2", "Loading/KeyArt3" };
 
         CanvasGroup group;
+        RawImage picture;
         RectTransform fill;
-        Text title, stage;
+        Text title, stage, percent;
         float scene, content, shown, held;
+        int whole;
         bool finished;
 
         // True until the page has both finished its work and shown the player the whole sweep.
@@ -36,46 +41,141 @@ namespace Kiva.Core
             var root = new GameObject("Loading Screen", typeof(RectTransform), typeof(CanvasGroup))
                 .GetComponent<RectTransform>();
             root.SetParent(parent, false);
-            root.anchorMin = Vector2.zero;
-            root.anchorMax = Vector2.one;
-            root.offsetMin = root.offsetMax = Vector2.zero;
-
-            // Centred on the screen; NightUi.Place then lays the children out from its top-left.
-            var box = NightUi.Place(root, "Page", 0, 0, BoxWidth, BoxHeight);
-            box.anchorMin = box.anchorMax = box.pivot = new Vector2(.5f, .5f);
-            box.anchoredPosition = Vector2.zero;
+            Stretch(root);
 
             var screen = root.gameObject.AddComponent<LoadingScreen>();
             screen.group = root.GetComponent<CanvasGroup>();
             screen.group.alpha = 0f;
             screen.group.interactable = screen.group.blocksRaycasts = false;
 
-            screen.title = NightUi.Label(box, "载入中", 0, 0, BoxWidth, 52, 38, NightUi.Paper,
-                NightUi.Display, TextAnchor.MiddleCenter);
+            screen.picture = Fill(root);
+            var band = Band(root);
+            var rail = Rail(band);
+            screen.fill = RailFill(rail);
+            screen.title = NightUi.Label(band, "载入中", Margin, 30, 820f, 44f, 34, NightUi.Ink,
+                NightUi.Display, TextAnchor.MiddleLeft);
             screen.title.gameObject.name = "Title";
-
-            var rail = NightUi.Panel(box, "Rail", 0, 74, BoxWidth, 2, RailTint);
-            screen.fill = NightUi.Panel(rail.transform, "Fill", 0, 0, 0, 2, NightUi.Yellow).rectTransform;
-            screen.fill.anchorMin = new Vector2(0, 0);
-            screen.fill.anchorMax = new Vector2(0, 1);
-            screen.fill.offsetMin = screen.fill.offsetMax = Vector2.zero;
-
-            screen.stage = NightUi.Label(box, "正在载入关卡", 0, 90, BoxWidth, 24, 14, StageInk,
-                NightUi.Body, TextAnchor.MiddleCenter);
+            screen.stage = NightUi.Label(band, "正在载入关卡", Margin, 76f, 820f, 24f, 15, StageInk,
+                NightUi.Body, TextAnchor.MiddleLeft);
             screen.stage.gameObject.name = "Stage";
+            screen.percent = Percent(root);
 
             screen.gameObject.SetActive(false);
             screen.enabled = false;
             return screen;
         }
 
+        static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
+        // The key art covers the whole screen, so it never crops the subject or stretches.
+        static RawImage Fill(Transform parent)
+        {
+            var image = new GameObject("Art", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            image.transform.SetParent(parent, false);
+            Stretch((RectTransform)image.transform);
+            image.raycastTarget = false;
+            return image;
+        }
+
+        // A paper strip along the bottom; the rail takes its top edge, so the seam is the progress.
+        static RectTransform Band(Transform parent)
+        {
+            var shape = new GameObject("Band", typeof(RectTransform), typeof(Image));
+            shape.transform.SetParent(parent, false);
+            var rect = (RectTransform)shape.transform;
+            rect.anchorMin = new Vector2(0f, 0f);
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.pivot = new Vector2(.5f, 0f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = new Vector2(0f, BandHeight);
+            var image = shape.GetComponent<Image>();
+            image.color = BandTint;
+            image.raycastTarget = false;
+            return rect;
+        }
+
+        static RectTransform Rail(Transform parent)
+        {
+            var shape = new GameObject("Rail", typeof(RectTransform), typeof(Image));
+            shape.transform.SetParent(parent, false);
+            var rect = (RectTransform)shape.transform;
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(.5f, 1f);
+            rect.offsetMin = new Vector2(0f, -RailHeight);
+            rect.offsetMax = Vector2.zero;
+            var image = shape.GetComponent<Image>();
+            image.color = RailTint;
+            image.raycastTarget = false;
+            return rect;
+        }
+
+        static RectTransform RailFill(Transform rail)
+        {
+            var shape = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+            shape.transform.SetParent(rail, false);
+            var rect = (RectTransform)shape.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            var image = shape.GetComponent<Image>();
+            image.color = NightUi.Yellow;
+            image.raycastTarget = false;
+            return rect;
+        }
+
+        // The number sits on the art just above the band, where the eye already is.
+        static Text Percent(Transform parent)
+        {
+            var label = new GameObject("Percent", typeof(RectTransform), typeof(Text), typeof(Shadow));
+            label.transform.SetParent(parent, false);
+            var rect = (RectTransform)label.transform;
+            rect.anchorMin = rect.anchorMax = Vector2.zero;
+            rect.pivot = Vector2.zero;
+            rect.anchoredPosition = new Vector2(Margin, BandHeight + 20f);
+            rect.sizeDelta = new Vector2(320f, 72f);
+            var text = label.GetComponent<Text>();
+            text.font = NightUi.Display;
+            text.fontSize = 64;
+            text.color = Color.white;
+            text.alignment = TextAnchor.LowerLeft;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.raycastTarget = false;
+            var shadow = label.GetComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, .55f);
+            shadow.effectDistance = new Vector2(2f, -2f);
+            return text;
+        }
+
+        // A random piece each time, so a run that changes scenes often does not repeat itself.
+        static Texture Pick()
+        {
+            int start = Random.Range(0, Arts.Length);
+            for (int i = 0; i < Arts.Length; i++)
+            {
+                var texture = GameAssets.Get<Texture>(Arts[(start + i) % Arts.Length]);
+                if (texture) return texture;
+            }
+            return null;
+        }
+
         public void Open(string label)
         {
             title.text = string.IsNullOrEmpty(label) ? "载入中" : label;
             scene = content = shown = held = 0f;
+            whole = -1;
             finished = false;
             Caption("正在载入关卡");
-            fill.anchorMax = new Vector2(0f, 1f);
+            Show(0f);
+            var texture = Pick();
+            picture.texture = texture;
+            picture.enabled = texture;
             group.alpha = 1f;
             gameObject.SetActive(true);
             enabled = true;
@@ -109,8 +209,17 @@ namespace Kiva.Core
             if (finished) Caption("即将完成");
             float target = finished ? 1f : LeaveShare + SceneShare * scene + ContentShare * content;
             shown = Mathf.MoveTowards(shown, target, Time.unscaledDeltaTime / BarSeconds);
-            fill.anchorMax = new Vector2(shown, 1f);
+            Show(shown);
             held += Time.unscaledDeltaTime;
+        }
+
+        void Show(float value)
+        {
+            fill.anchorMax = new Vector2(value, 1f);
+            int count = Mathf.RoundToInt(value * 100f);
+            if (count == whole) return;
+            whole = count;
+            percent.text = count + "%";
         }
 
         void Caption(string text)

@@ -21,6 +21,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - core
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 10b3d415c2c54819865b9083a6a6f935
+    m_Address: Loading/KeyArt2
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 11f058ff05832114ab881a2250610e17
     m_Address: NightUi/Display
     m_ReadOnly: 0
@@ -53,6 +59,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 68b34045d1e5414e8449b418a41d38aa
     m_Address: Portals/Rendering
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6f5269c4643644c882e22dce2afa5aa2
+    m_Address: Loading/KeyArt1
     m_ReadOnly: 0
     m_SerializedLabels:
     - core
@@ -99,6 +111,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - core
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d101ea7db3e343969fc20c17d18ee99b
+    m_Address: Loading/KeyArt3
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e05144ab3635498e97a6d872efbe9a9b
     m_Address: UI/WeaponArt/SunderedPrince
     m_ReadOnly: 0
@@ -116,7 +134,7 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - core
-    FlaggedDuringContentUpdateRestriction: 0
+
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: f9edf7f76f51b9b4c8d14315f7a0171b, type: 2}
   m_SchemaSet:
