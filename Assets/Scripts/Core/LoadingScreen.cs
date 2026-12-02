@@ -154,14 +154,16 @@ namespace Kiva.Core
         }
 
         // A random piece each time, so a run that changes scenes often does not repeat itself.
-        static Texture Pick()
+        // Only a Texture2D may reach a RawImage; any other shape trips the canvas renderer.
+        static Texture2D Pick()
         {
             int start = Random.Range(0, Arts.Length);
             for (int i = 0; i < Arts.Length; i++)
             {
-                var texture = GameAssets.Get<Texture>(Arts[(start + i) % Arts.Length]);
-                if (texture) return texture;
+                string address = Arts[(start + i) % Arts.Length];
+                if (GameAssets.Get<Object>(address) is Texture2D picture) return picture;
             }
+            Debug.LogWarning($"加载页取不到大图，请检查 Addressables 地址：{string.Join("、", Arts)}");
             return null;
         }
 
@@ -173,9 +175,9 @@ namespace Kiva.Core
             finished = false;
             Caption("正在载入关卡");
             Show(0f);
-            var texture = Pick();
-            picture.texture = texture;
-            picture.enabled = texture;
+            var picked = Pick();
+            picture.texture = picked;
+            picture.enabled = picked;
             group.alpha = 1f;
             gameObject.SetActive(true);
             enabled = true;

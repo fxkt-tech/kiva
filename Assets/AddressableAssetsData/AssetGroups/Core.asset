@@ -134,10 +134,9 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels:
     - core
-
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: f9edf7f76f51b9b4c8d14315f7a0171b, type: 2}
   m_SchemaSet:
     m_Schemas:
     - {fileID: 11400000, guid: f64883170c156a14fad3a8f639866a11, type: 2}
-    - {fileID: 11400000, guid: 1e3dc94dfc6a3204c85535abcdf665da, type: 2}
