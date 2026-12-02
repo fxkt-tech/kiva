@@ -9,6 +9,8 @@ using Kiva.Workshop;
 
 namespace Kiva.Lobby
 {
+    // Lives only while it is on screen: the caller instantiates the prefab, Back fades it out
+    // and destroys it. Nothing is kept between visits.
     public sealed class LobbyLevelSelection : MonoBehaviour, IScreen
     {
         [Tooltip("取消键和返回时选中的按钮。")]
@@ -18,18 +20,19 @@ namespace Kiva.Lobby
         [Tooltip("页面内容根节点，面包屑画在这里。")]
         [SerializeField] RectTransform content;
         Button initialFocus;
-        Action close;
+        Action closed;
+        bool closing;
 
         // Open while visible, including the closing animation, so cancel cannot fall through to the lobby.
         public bool IsOpen => this && isActiveAndEnabled;
 
-        public void Back() => close?.Invoke();
-
-        public void Bind(Action onClose, Action<LevelDefinition> play)
+        public void Open(Action onClosed, Action<LevelDefinition> play)
         {
-            close = onClose;
+            closed = onClosed;
+            fade.interactable = true;
+            fade.alpha = 0;
             PageBreadcrumb.Draw(content, 0, 52, "关卡选择");
-            NightUi.BindClick(back, onClose);
+            NightUi.BindClick(back, Back);
             Button previous = null;
             foreach (var card in GetComponentsInChildren<LobbyLevelCard>(true))
             {
@@ -46,21 +49,19 @@ namespace Kiva.Lobby
                 previous = button;
             }
             back.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnDown = previous };
+            transform.SetAsLastSibling();
+            NightUi.Focus(initialFocus ? initialFocus : back);
+            if (UIManager.Instance) UIManager.Instance.Push(this);
+            StartCoroutine(Reveal());
         }
 
-        public void Show(bool open, Action closed = null)
+        public void Back()
         {
-            gameObject.SetActive(true);
+            if (closing) return;
+            closing = true;
+            fade.interactable = false;
             StopAllCoroutines();
-            fade.interactable = open;
-            if (open)
-            {
-                fade.alpha = 0;
-                transform.SetAsLastSibling();
-                NightUi.Focus(initialFocus ? initialFocus : back);
-                if (UIManager.Instance) UIManager.Instance.Push(this);
-            }
-            StartCoroutine(Reveal(open, closed));
+            StartCoroutine(Hide());
         }
 
         void OnDisable()
@@ -75,19 +76,25 @@ namespace Kiva.Lobby
                 NightUi.Focus(initialFocus ? initialFocus : back);
         }
 
-        IEnumerator Reveal(bool open, Action closed)
+        IEnumerator Reveal()
         {
-            float target = open ? 1f : 0f;
-            while (fade.alpha != target)
+            while (fade.alpha != 1f)
             {
-                fade.alpha = Mathf.MoveTowards(fade.alpha, target, Time.unscaledDeltaTime / .12f);
+                fade.alpha = Mathf.MoveTowards(fade.alpha, 1f, Time.unscaledDeltaTime / .12f);
                 yield return null;
             }
-            if (!open)
+        }
+
+        IEnumerator Hide()
+        {
+            while (fade.alpha != 0f)
             {
-                gameObject.SetActive(false);
-                closed?.Invoke();
+                fade.alpha = Mathf.MoveTowards(fade.alpha, 0f, Time.unscaledDeltaTime / .12f);
+                yield return null;
             }
+            // Tell the owner first, then go away so the next visit starts from the prefab again.
+            closed?.Invoke();
+            Destroy(gameObject);
         }
     }
 }

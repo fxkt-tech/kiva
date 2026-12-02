@@ -9,6 +9,7 @@ using static Kiva.UI.NightUi;
 
 namespace Kiva.UI
 {
+    // A single-use sheet: whoever opens it instantiates the prefab, and closing it destroys the instance.
     public sealed class SettingsPanel : MonoBehaviour, IScreen
     {
         const float ViewTop = 80, RowHeight = 56, FooterButtonWidth = 115;
@@ -103,7 +104,10 @@ namespace Kiva.UI
                 sheet.alpha = Mathf.MoveTowards(sheet.alpha, target, Time.unscaledDeltaTime / .12f);
                 yield return null;
             }
-            if (!opening) close();
+            if (opening) yield break;
+            // The sheet is single-use: tell the owner, then destroy so the next open starts clean.
+            close();
+            Destroy(gameObject);
         }
 
         void Draw(float offset = 0, FocusKey? focus = null)
@@ -531,8 +535,6 @@ namespace Kiva.UI
             StopAllCoroutines();
             StartCoroutine(Animate(false));
         }
-
-        public void Close() => gameObject.SetActive(false);
 
         void OnDisable()
         {

@@ -16,7 +16,8 @@ namespace Kiva.UI
         [SerializeField] WorkshopHud hud;
         [SerializeField] CanvasGroup hudGroup;
         [SerializeField] Button pauseButton;
-        [SerializeField] SettingsPanel settings;
+        [Tooltip("暂停时实例化一次，关闭时由面板自己销毁。")]
+        [SerializeField] SettingsPanel settingsPrefab;
         Action togglePause, leave;
         GameObject priorFocus;
         public WorkshopHud Hud => hud;
@@ -37,14 +38,11 @@ namespace Kiva.UI
             if (paused)
             {
                 priorFocus = EventSystem.current.currentSelectedGameObject;
-                settings.Open(togglePause, leave);
+                Instantiate(settingsPrefab, transform, false).Open(togglePause, leave);
+                return;
             }
-            else
-            {
-                settings.Close();
-                EventSystem.current.SetSelectedGameObject(priorFocus);
-                priorFocus = null;
-            }
+            EventSystem.current.SetSelectedGameObject(priorFocus);
+            priorFocus = null;
         }
 
         // Shown when the player reaches the exit, before the scene fades back to the lobby.
