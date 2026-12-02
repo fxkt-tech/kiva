@@ -128,6 +128,16 @@ MonoBehaviour:
     - Vermilion/SwordMotion
     - Vermilion/Textures
     - Vermilion/Voices
+    - Mifu/Actions
+    - Mifu/AttackAudio
+    - Mifu/GroundMotion
+    - Mifu/Locomotion
+    - Mifu/Materials
+    - Mifu
+    - Mifu/Textures
+    - Mifu/Voices
+    - Mifu/AttackVisuals
+    - Mifu/MovementVoice
   m_SchemaTemplates: []
   m_GroupTemplateObjects:
   - {fileID: 11400000, guid: c19199dae78b5b74a8ebcbc1c4adb4eb, type: 2}

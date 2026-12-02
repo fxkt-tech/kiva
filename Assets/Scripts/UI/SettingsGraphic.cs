@@ -12,7 +12,8 @@ namespace Kiva.UI
 
         // UV tiles 15 and 18 belong to the level and module card RawImages.
         public enum Part { Background, Row, Pill, Screen, Speaker, Controls, Interface, Close, Reset, Arrow, Mark, Plaque, Exit, Play, Power,
-            DialogSurface = 16, DialogEdge, GroundShadow = 19, ProfileRibbon, ProfileGrid, SkillDial }
+            DialogSurface = 16, DialogEdge, GroundShadow = 19, ProfileRibbon, ProfileGrid, SkillDial,
+            LobbyShade, ModeKey, ModeFocus, ActionChevron }
         public Part part;
         [SerializeField] bool hideBackgroundStripe;
         [SerializeField] float gridOriginY = -22;

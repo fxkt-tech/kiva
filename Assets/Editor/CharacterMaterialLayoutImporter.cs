@@ -61,12 +61,19 @@ namespace Kiva.EditorTools
                 if (!material) throw new InvalidDataException("Missing character material " + path);
                 var slot = materials.Count;
                 materials.Add(material);
+                mesh.subMeshCount = materials.Count;
                 return slot;
             }
 
-            mesh.subMeshCount += partitions.Length - 1 + layout.layers.Length;
-            for (int i = 0; i < partitions.Length; i++)
-                mesh.SetTriangles(partitions[i], i == 0 ? source : Append(layout.materials[i]), false);
+            mesh.SetTriangles(partitions[0], source, false);
+            for (int i = 1; i < partitions.Length; i++)
+            {
+                var name = layout.materials[i];
+                var slot = Slot(name);
+                if (slot < 0) slot = Append(name);
+                else partitions[i].AddRange(mesh.GetTriangles(slot));
+                mesh.SetTriangles(partitions[i], slot, false);
+            }
             foreach (var layer in layout.layers)
                 mesh.SetTriangles(mesh.GetTriangles(Slot(layer.source)), Append(layer.material), false);
             foreach (var name in layout.hidden)

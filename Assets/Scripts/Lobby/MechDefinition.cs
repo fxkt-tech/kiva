@@ -21,6 +21,13 @@ namespace Kiva.Lobby
         }
 
         [Serializable]
+        internal struct GaitSpeeds
+        {
+            // Ground speed in metres per second at each loop's original playback rate.
+            public float walk, armedWalk, run, sprint;
+        }
+
+        [Serializable]
         internal struct StopTravel
         {
             public AnimationClip clip;
@@ -39,6 +46,7 @@ namespace Kiva.Lobby
         [SerializeField] Vector4[] swordStrikeTimings = Array.Empty<Vector4>();
         [SerializeField] Vector4 swordDashTiming, swordAirTiming;
         [SerializeField] Vector2[] forwardDodgeTravel = Array.Empty<Vector2>(), backDodgeTravel = Array.Empty<Vector2>();
+        [SerializeField] GaitSpeeds gaitSpeeds;
         [SerializeField] StopTravel[] groundStops = Array.Empty<StopTravel>();
         [Header("总览展示数据")]
         [SerializeField, Range(1, 6)] int rarity = 6;
@@ -67,6 +75,7 @@ namespace Kiva.Lobby
         internal Vector4 SwordAirTiming => swordAirTiming;
         internal Vector2[] ForwardDodgeTravel => forwardDodgeTravel;
         internal Vector2[] BackDodgeTravel => backDodgeTravel;
+        internal GaitSpeeds StrideSpeeds => gaitSpeeds;
         internal StopTravel[] GroundStops => groundStops;
         internal ModuleDefinition Sword => GameAssets.Get<ModuleDefinition>(swordPath);
         internal string ModelAddress => assetFolder + "/Model";

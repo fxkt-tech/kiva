@@ -48,6 +48,11 @@ Shader "Kiva/Endfield Character"
         [HideInInspector] _IrisStencil("Iris stencil reference", Float) = 0
         [HideInInspector] _IrisWriteMask("Iris stencil write mask", Float) = 0
         [Toggle(_CLOTH_SHADOW_LUT)] _ClothShadowLut("Use cloth shadow LUT", Float) = 0
+        [Toggle(_CLOTH_CLEARCOAT)] _ClearCoat("Coated transparent cloth", Float) = 0
+        _ClearCoatMask("Coating coverage", 2D) = "black" {}
+        _ClearCoatSmoothness("Coating smoothness", Range(0,1)) = 1
+        _ClearCoatMetallic("Coating metallic", Range(0,1)) = 0
+        _ClearCoatColor("Coating tint", Color) = (1,1,1,1)
         [Toggle(_EYE_ATLAS_LIGHTING)] _EyeAtlasLighting("Separate iris and highlight atlas regions", Float) = 0
     }
     SubShader
@@ -63,14 +68,17 @@ Shader "Kiva/Endfield Character"
         TEXTURE2D(_SplitNormalMap); TEXTURE2D(_LineMap); TEXTURE2D(_HairBrowMask);
         TEXTURE2D(_MatcapTex); TEXTURE2D(_EmissionMap); TEXTURE2D(_OutlineMask);
         TEXTURECUBE(_CharacterReflection); SAMPLER(sampler_CharacterReflection);
+        TEXTURE2D(_ClearCoatMask);
         CBUFFER_START(UnityPerMaterial)
-            float4 _BaseMap_ST;
+            float4 _BaseMap_ST, _LineMap_ST;
             half4 _BaseColor, _MatcapColor, _EyeScatteringColor, _EyeHighLightColor, _EmissionColor;
             half _EmissionBrightness, _ShadowColorBrightness, _ShadowColorSaturation, _Smoothness;
             half _LineAmount, _LineIntensity, _OutlineWidth, _OutlineColorBrightness, _OutlineColorSaturation;
             half _AnisotropyValue, _AnisotropyValue2, _AnisotropyRange2, _AnisotropyIntensity;
             half4 _AnisotropyColor2;
             half _Transparent, _Cutoff, _Cull;
+            half4 _ClearCoatColor;
+            half _ClearCoatSmoothness, _ClearCoatMetallic;
         CBUFFER_END
         float4 _EmberHeadForward, _EmberHeadRight;
         float4 _OverviewKey, _OverviewSkinColor, _OverviewShadow, _OverviewSkinShadow, _OverviewEnvironment;
@@ -98,6 +106,7 @@ Shader "Kiva/Endfield Character"
             #pragma shader_feature_local_fragment _PART_SKIN _PART_FACE _PART_HAIR _PART_EYE _PART_CLOTH
             #pragma shader_feature_local_fragment _ALPHATEST_ON
             #pragma shader_feature_local_fragment _CLOTH_SHADOW_LUT
+            #pragma shader_feature_local_fragment _CLOTH_CLEARCOAT
             #pragma shader_feature_local_fragment _EYE_ATLAS_LIGHTING
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
@@ -143,6 +152,10 @@ Shader "Kiva/Endfield Character"
                     half strandFactor;
                 #elif defined(_PART_CLOTH)
                     half3 reflection, emission;
+                    #if defined(_CLOTH_CLEARCOAT)
+                        half coat;
+                        half3 coatReflection;
+                    #endif
                 #endif
             };
 
@@ -169,7 +182,8 @@ Shader "Kiva/Endfield Character"
                     half2 split=SAMPLE_TEXTURE2D(_SplitNormalMap,sampler_BaseMap,i.uv).rg*2-1;
                     s.bitangent=normalize(i.bitangent);
                     s.hairNormal=normalize(n+normalize(i.tangent)*split.x+s.bitangent*split.y);
-                    half strands=SAMPLE_TEXTURE2D(_LineMap,sampler_LinearRepeat,float2(i.uv.x*_LineAmount,i.uv.y)).r;
+                    float2 strandUV=float2(i.uv.x*_LineAmount,i.uv.y)*_LineMap_ST.xy+_LineMap_ST.zw;
+                    half strands=SAMPLE_TEXTURE2D(_LineMap,sampler_LinearRepeat,strandUV).r;
                     half brow=SAMPLE_TEXTURE2D(_HairBrowMask,sampler_BaseMap,i.uv).r;
                     s.strandFactor=(1-strands*_LineIntensity)*(1-.2*brow);
                     s.shadow=dark*.35;
@@ -182,6 +196,10 @@ Shader "Kiva/Endfield Character"
                     half3 reflected=reflect(-v,n);
                     if(studio) reflected=mul((float3x3)_OverviewWorldToModel,reflected);
                     s.reflection=SAMPLE_TEXTURECUBE_LOD(_CharacterReflection,sampler_CharacterReflection,reflected,7*(1-s.mask.a)).rgb;
+                    #if defined(_CLOTH_CLEARCOAT)
+                        s.coat=SAMPLE_TEXTURE2D(_ClearCoatMask,sampler_BaseMap,i.uv).r;
+                        s.coatReflection=SAMPLE_TEXTURECUBE_LOD(_CharacterReflection,sampler_CharacterReflection,reflected,7*(1-_ClearCoatSmoothness)).rgb;
+                    #endif
                     s.emission=SAMPLE_TEXTURE2D(_EmissionMap,sampler_BaseMap,i.uv).rgb*_EmissionColor.rgb*_EmissionBrightness;
                 #else
                     s.shadow=lerp(dark,SkinShadow(base.rgb),.65);
@@ -251,6 +269,17 @@ Shader "Kiva/Endfield Character"
                     half fresnel=pow(1-saturate(dot(n,v)),5);
                     result=diffuse*(key+.25*env+fill*.35)*(1-metal)+
                         (s.reflection*env*(studio?_OverviewEnvironment.w:1)+specColor*spec*key+specLight+rimLight)*mask.g*lerp(f0,1,fresnel);
+                    #if defined(_CLOTH_CLEARCOAT)
+                        BRDFData coatBRDF;
+                        InitializeBRDFDataClearCoat(s.coat,_ClearCoatSmoothness,brdf,coatBRDF);
+                        half3 coatF0=lerp(kDielectricSpec.rgb,_ClearCoatColor.rgb,_ClearCoatMetallic);
+                        half3 coatFresnel=lerp(coatF0,1,fresnel);
+                        half coatSpec=DirectBRDFSpecular(coatBRDF,n,l,v)*saturate(facing);
+                        // The native transparent cloth uses premultiplied blending. Its surface
+                        // reflects light even where the fabric underneath is translucent.
+                        result=result*base.a*(1-s.coat*coatFresnel)+s.coat*
+                            (coatF0*coatSpec*key+coatFresnel*s.coatReflection*env*(studio?_OverviewEnvironment.w:1));
+                    #endif
                 #else
                     if(studio){key*=_OverviewSkinColor.rgb; shadeTint=_OverviewSkinShadow.rgb;}
                     half3 shade=s.shadow*shadeTint;

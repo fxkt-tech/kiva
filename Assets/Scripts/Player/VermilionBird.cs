@@ -118,7 +118,7 @@ namespace Kiva.Player
             {
                 if (!Attacking && groundMotion != null &&
                     (!motion.NeedsLanding || groundMotion.OverridesLanding) &&
-                    groundMotion.Pose(grounded && !flying, sprinting, dt))
+                    groundMotion.Pose(grounded && !flying, sprinting, speed, dt))
                 {
                     model.UpdateFaceLighting();
                     return;

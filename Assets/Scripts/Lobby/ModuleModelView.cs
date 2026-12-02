@@ -37,6 +37,11 @@ namespace Kiva.Lobby
         AnimationClip playing, idle;
         double started;
         bool looping, covered, previewingAction;
+        bool lobbyPortrait;
+        double pausedAt;
+        Transform chest, head, knee;
+        float crownHeight;
+        Vector3 faceAxis;
 
         public bool HasCharacterPortrait => animatedModel;
         // True while a character's model and overview clips are still loading.
@@ -52,19 +57,23 @@ namespace Kiva.Lobby
             SetUp(module.Title, module.ModelParts, module.ViewAngles);
         }
 
-        public async Awaitable ShowAsync(MechDefinition mech, RectTransform shadow)
+        public async Awaitable ShowAsync(MechDefinition mech, RectTransform shadow, bool lobby = false)
         {
             character = mech;
+            lobbyPortrait = lobby;
             image = GetComponent<RawImage>();
             groundShadow = shadow;
             Loading = true;
-            await Assets.LoadAsync(PortraitKeys(mech));
+            if (lobby)
+                await Assets.LoadAsync(mech.ModelAddress, mech.AssetFolder + "/OverviewStudio", mech.OverviewIdle);
+            else
+                await Assets.LoadAsync(PortraitKeys(mech));
             if (!this) return;
             Loading = false;
             var replacement = assets.Get<GameObject>(mech.ModelAddress);
             SetUp(mech.Title, mech.HullMeshes(), new Vector2(180, 0), replacement);
             if (!HasCharacterPortrait || !view) return;
-            var entrance = assets.Get<AnimationClip>(mech.OverviewEntrance);
+            var entrance = lobby ? null : assets.Get<AnimationClip>(mech.OverviewEntrance);
             idle = assets.Get<AnimationClip>(mech.OverviewIdle);
             if (CanPlay(entrance)) StartPlayback(entrance, false);
             else StartIdle();
@@ -103,7 +112,7 @@ namespace Kiva.Lobby
                 portraitModel = new VermilionModel(Instantiate(replacement, assembly), layer);
                 animatedModel = portraitModel.Root.gameObject;
                 characterStudio = CharacterOverviewStudio.Load(
-                    assets.Get<TextAsset>(character.AssetFolder + "/OverviewStudio"), portraitModel.Root);
+                    assets.Get<TextAsset>(character.AssetFolder + "/OverviewStudio"), portraitModel.Root, lobbyPortrait);
                 joints = animatedModel.GetComponentsInChildren<Transform>();
                 restPose = new (Vector3, Quaternion, Vector3)[joints.Length];
                 for (int i = 0; i < joints.Length; i++)
@@ -161,7 +170,18 @@ namespace Kiva.Lobby
                     portraitCenter = joint.position - bounds.center;
                     break;
                 }
-                groundShadow.gameObject.SetActive(false);
+                if (groundShadow) groundShadow.gameObject.SetActive(false);
+                if (lobbyPortrait)
+                {
+                    chest = System.Array.Find(joints, t => t.name == "上半身2");
+                    head = System.Array.Find(joints, t => t.name == "頭");
+                    knee = System.Array.Find(joints, t => t.name == "ひざ.L");
+                    if (head)
+                    {
+                        crownHeight = Mathf.Clamp(bounds.max.y - head.position.y, .16f, .42f);
+                        faceAxis = head.InverseTransformDirection(portraitModel.Root.forward);
+                    }
+                }
             }
             assembly.localPosition = -bounds.center;
             if (groundShadow)
@@ -194,7 +214,12 @@ namespace Kiva.Lobby
             var data = view.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = data.renderShadows = false;
             data.volumeLayerMask = 0;
-            if (portraitModel != null && characterStudio == null)
+            if (lobbyPortrait)
+            {
+                LightPart(new Vector3(-2.3f, .8f, -1.2f), new Color(1f, .83f, .63f), 12, radius);
+                LightPart(new Vector3(1.6f, 1.1f, -1.4f), new Color(.64f, .77f, 1f), 4, radius);
+            }
+            else if (portraitModel != null && characterStudio == null)
             {
                 LightPart(new Vector3(-1.4f, 1.25f, -2.5f), new Color(1, .95f, .89f), 9, radius);
                 LightPart(new Vector3(2.1f, .75f, -2), new Color(.89f, .94f, 1), 4, radius);
@@ -226,7 +251,7 @@ namespace Kiva.Lobby
 
         public void OnDrag(PointerEventData data)
         {
-            if (!view || groundShadow || data.button != PointerEventData.InputButton.Left) return;
+            if (!view || groundShadow || lobbyPortrait || data.button != PointerEventData.InputButton.Left) return;
             float scale = 220 / Mathf.Max(1, image.rectTransform.rect.width * image.canvas.scaleFactor);
             angles.x -= data.delta.x * scale;
             angles.y = Mathf.Clamp(angles.y + data.delta.y * scale, -75, 75);
@@ -327,6 +352,8 @@ namespace Kiva.Lobby
             var pixelSize = image.rectTransform.rect.size * image.canvas.scaleFactor;
             float limit = characterStudio != null ? Mathf.Min(4096, SystemInfo.maxTextureSize) : 1536;
             pixelSize *= Mathf.Min(1, limit / Mathf.Max(1, Mathf.Max(pixelSize.x, pixelSize.y)));
+            if (lobbyPortrait)
+                pixelSize *= Mathf.Min(1, Mathf.Sqrt(2560f * 1440f / Mathf.Max(1, pixelSize.x * pixelSize.y)));
             int width = Mathf.Max(128, Mathf.CeilToInt(pixelSize.x));
             int height = Mathf.Max(128, Mathf.CeilToInt(pixelSize.y));
             if (!target || width != target.width || height != target.height || !target.IsCreated())
@@ -348,6 +375,7 @@ namespace Kiva.Lobby
                     portraitHdr.Create();
                 }
                 image.texture = target;
+                if (lobbyPortrait) image.color = Color.white;
                 view.targetTexture = portraitHdr ? portraitHdr : target;
                 view.aspect = (float)width / height;
                 dirty = true;
@@ -356,7 +384,8 @@ namespace Kiva.Lobby
             if (dirty)
             {
                 pivot.localRotation = Quaternion.Euler(angles.y, 0, 0) * Quaternion.Euler(0, angles.x, 0);
-                if (characterStudio != null) characterStudio.Frame(view);
+                if (lobbyPortrait) FrameLobby();
+                else if (characterStudio != null) characterStudio.Frame(view);
                 else if (groundShadow) FrameChassis();
                 else
                 {
@@ -401,6 +430,27 @@ namespace Kiva.Lobby
             view.transform.localPosition = cameraRotation * (bounds.center + Vector3.back * (4 * radius));
             view.nearClipPlane = .1f * radius;
             view.farClipPlane = 8 * radius;
+        }
+
+        void FrameLobby()
+        {
+            // Frame the resting torso and knees, independently of weapon length and idle sway.
+            if (playing) playing.SampleAnimation(animatedModel, 0);
+            if (head)
+            {
+                var forward = Vector3.ProjectOnPlane(head.TransformDirection(faceAxis), Vector3.up);
+                float yaw = Vector3.SignedAngle(forward, Vector3.back, Vector3.up);
+                pivot.localRotation = Quaternion.AngleAxis(Mathf.Clamp(yaw * .8f, -42, 42), Vector3.up) * pivot.localRotation;
+            }
+            float radius = extents.magnitude;
+            float top = head ? head.position.y - pivot.position.y + crownHeight : extents.y;
+            float bottom = knee ? knee.position.y - pivot.position.y - .04f : -extents.y;
+            float height = Mathf.Max(.1f, top - bottom);
+            top += .075f * height;
+            view.orthographic = true;
+            view.orthographicSize = (top - bottom) * .5f;
+            float x = chest ? chest.position.x - pivot.position.x : 0;
+            view.transform.localPosition = new Vector3(x, (top + bottom) * .5f, -4 * radius);
         }
 
         void IncludeSwordTravel(ref Bounds frame)
@@ -469,10 +519,18 @@ namespace Kiva.Lobby
 
         void OnEnable()
         {
-            if (view && HasCharacterPortrait && !covered) StartIdle();
+            if (lobbyPortrait)
+            {
+                if (playing && !double.IsNaN(started)) started += Time.unscaledTimeAsDouble - pausedAt;
+            }
+            else if (view && HasCharacterPortrait && !covered) StartIdle();
         }
 
-        void OnDisable() => playing = null;
+        void OnDisable()
+        {
+            if (lobbyPortrait) pausedAt = Time.unscaledTimeAsDouble;
+            else playing = null;
+        }
 
         void OnDestroy()
         {

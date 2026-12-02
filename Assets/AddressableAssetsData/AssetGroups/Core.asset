@@ -39,6 +39,12 @@ MonoBehaviour:
     m_SerializedLabels:
     - core
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 452c82e9e63657ab91dddf985ed4bc3e
+    m_Address: UI/WeaponArt/Chiying
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 4a461745edd64b74a965b132c0c4113e
     m_Address: NightUi/Body
     m_ReadOnly: 0
@@ -95,6 +101,12 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: e05144ab3635498e97a6d872efbe9a9b
     m_Address: UI/WeaponArt/SunderedPrince
+    m_ReadOnly: 0
+    m_SerializedLabels:
+    - core
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f24e604d966a5621ae1a595192743364
+    m_Address: UI/MechPortraits/Mifu
     m_ReadOnly: 0
     m_SerializedLabels:
     - core

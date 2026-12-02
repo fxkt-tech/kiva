@@ -33,10 +33,21 @@ namespace Kiva.Lobby
         Vector4[] positions, colors, axes;
         Material grade;
 
-        public static CharacterOverviewStudio Load(TextAsset source, Transform root)
+        public static CharacterOverviewStudio Load(TextAsset source, Transform root, bool dawn = false)
         {
             if (!source) return null;
             var studio = JsonUtility.FromJson<CharacterOverviewStudio>(source.text);
+            if (dawn)
+            {
+                studio.keyAngles = new Vector2(10, 64);
+                studio.keyIntensity = 1.12f;
+                studio.skinKey = new Color(1f, .89f, .75f);
+                studio.skinShadow = new Color(.84f, .85f, .96f);
+                studio.surfaceShadow = new Color(.68f, .77f, 1f);
+                studio.ambientIntensity = .61f;
+                studio.bloomIntensity *= .55f;
+                foreach (ref var lamp in studio.lights.AsSpan()) lamp.intensity *= .35f;
+            }
             studio.model = root;
             studio.skins = root.GetComponentsInChildren<SkinnedMeshRenderer>();
             studio.head = Array.Find(root.GetComponentsInChildren<Transform>(), t => t.name == "頭");

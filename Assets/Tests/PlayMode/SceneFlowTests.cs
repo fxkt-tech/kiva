@@ -333,7 +333,9 @@ namespace Kiva.Tests
             string previous = settings.activeMech;
             try
             {
-                foreach (var (id, weapon) in new[] { ("", "破碎君王"), ("Laevatain", "熔铸火焰") })
+                var characters = new[] { ("", "破碎君王"), ("Laevatain", "熔铸火焰") }.AsEnumerable();
+                if (GameAssets.Has("Mifu/Model")) characters = characters.Append(("Mifu", "赤缨"));
+                foreach (var (id, weapon) in characters)
                 {
                     settings.activeMech = id;
                     yield return SceneManager.LoadSceneAsync("Gameplay_01_SurfaceCourt");
@@ -620,6 +622,33 @@ namespace Kiva.Tests
                 settings.activeMech = previous;
                 settings.Save();
             }
+        }
+
+        [UnityTest]
+        public IEnumerator LobbyPortraitReturnsToTheSameIdleAfterModeSelection()
+        {
+            SceneManager.LoadScene("Lobby");
+            yield return null;
+            yield return OpenLobby();
+            var lobby = Find<LobbyUI>();
+            var backdrop = lobby.GetComponentInChildren<LobbyBackdrop>();
+            var portrait = backdrop.GetComponentInChildren<ModuleModelView>();
+            yield return Loaded(portrait);
+            if (!portrait.HasCharacterPortrait) Assert.Ignore("需要本地角色资源包");
+            var idle = Playing(portrait);
+            Assert.That(idle, Is.Not.Null);
+            var character = (MechDefinition)typeof(ModuleModelView)
+                .GetField("character", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(portrait);
+            Assert.That(idle.name, Is.EqualTo(ClipName(character.OverviewIdle)));
+            var mode = ButtonNamed(lobby, "行动");
+            Assert.That(mode.GetComponentInChildren<Text>().text, Is.EqualTo("行动"));
+            mode.onClick.Invoke();
+            Assert.That(portrait.isActiveAndEnabled, Is.False);
+            UIManager.Instance.Cancel();
+            yield return Until(() => portrait.isActiveAndEnabled, "返回主页角色展示");
+            Assert.That(backdrop.GetComponentInChildren<ModuleModelView>(), Is.SameAs(portrait));
+            Assert.That(Playing(portrait), Is.SameAs(idle));
+            Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(mode.gameObject));
         }
 
         [UnityTest]

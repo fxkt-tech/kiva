@@ -20,6 +20,7 @@ namespace Kiva.Player
         readonly AnimationClip[] dodgeForward, dodgeBack, sprintStart, sprintStop, sprintToRun;
         readonly AnimationClip sprintLoop;
         readonly bool authoredProfile;
+        readonly float sprintStrideSpeed;
         readonly AudioSource effects, voice;
         readonly AudioClip[] slide, dodgeCloth, sprintCloth, dodgeVoice, sprintVoice;
         GroundMove cue;
@@ -34,6 +35,7 @@ namespace Kiva.Player
         {
             this.motion = motion;
             authoredProfile = profile;
+            sprintStrideSpeed = profile ? profile.StrideSpeeds.sprint : 0;
             string folder = profile ? profile.AssetFolder + "/GroundMotion/" : Clips;
             string dodgePrefix = profile ? profile.ActionPrefix : "a_actor_lady_";
             string stopPrefix = profile ? profile.ActionPrefix : "a_actor_azrila_";
@@ -94,7 +96,7 @@ namespace Kiva.Player
             if (voice) voice.Stop();
         }
 
-        public bool Pose(bool grounded, bool sprinting, float dt)
+        public bool Pose(bool grounded, bool sprinting, float speed, float dt)
         {
             if (!grounded)
             {
@@ -138,7 +140,7 @@ namespace Kiva.Player
             }
             if (sprinting && sprintLoop)
             {
-                float endPhase = phase + dt;
+                float endPhase = phase + (sprintStrideSpeed > 0 ? dt * speed / sprintStrideSpeed : dt);
                 bool l = Crossed(phase, endPhase, .2027f + (phase >= .2027f ? sprintLoop.length : 0));
                 bool r = Crossed(phase, endPhase, .4693f + (phase >= .4693f ? sprintLoop.length : 0));
                 if (l || r) right = l;

@@ -24,6 +24,7 @@ namespace Kiva.Player
         readonly Dictionary<AnimationClip, Vector3> stopStances = new();
         readonly Dictionary<AnimationClip, float[]> stopDistances = new();
         readonly bool authoredProfile;
+        readonly MechDefinition.GaitSpeeds gaitSpeeds;
         readonly Dictionary<AnimationClip, AnimationEvent[]> events = new();
         Transform weapon;
         JointPose weaponRest, previousWeapon;
@@ -51,6 +52,7 @@ namespace Kiva.Player
             string clips = (profile ? profile.AssetFolder : MechDefinition.DefaultFolder) + "/Locomotion/";
             string prefix = profile ? profile.ActionPrefix : "a_actor_azrila_";
             authoredProfile = profile;
+            gaitSpeeds = profile ? profile.StrideSpeeds : default;
             AnimationClip Load(string name) => assets.Get<AnimationClip>(clips + name);
             walk = Load(profile ? "walk_loop" : "ember_walk_loop");
             run = Load(profile ? "run_loop" : "ember_run_loop");
@@ -193,8 +195,10 @@ namespace Kiva.Player
             if (IsStride)
             {
                 bool running = current == run;
-                float authoredSpeed = running ? WorkshopMotor.GroundSpeed : WorkshopMotor.WalkSpeed;
-                float endPhase = stridePhase + (authoredProfile ? dt : dt * speed / authoredSpeed) / current.length;
+                float strideSpeed = running ? gaitSpeeds.run : IsArmedWalk ? gaitSpeeds.armedWalk : gaitSpeeds.walk;
+                if (!authoredProfile) strideSpeed = running ? WorkshopMotor.GroundSpeed : WorkshopMotor.WalkSpeed;
+                float clipDelta = strideSpeed > 0 ? dt * speed / strideSpeed : dt;
+                float endPhase = stridePhase + clipDelta / current.length;
                 // Normalized OnCustomFootStep events from the original walk and run clips.
                 float left = running ? .38042f : .27887f;
                 float right = running ? .87850f : .77686f;

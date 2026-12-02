@@ -147,7 +147,34 @@ Shader "Kiva/UI/Settings Symbols"
                 float2 pixel = max(fwidth(i.uv), .00001);
                 float coverage;
                 fixed4 c = i.color;
-                if (part == 19) coverage = pow(saturate(1 - dot(2*uv-1, 2*uv-1)), 2);
+                if (part == 23) // A soft edge shade keeps white controls legible across screen formats.
+                {
+                    float side = smoothstep(.16, .52, abs(uv.x - .5));
+                    coverage = side * (.52 * (1-smoothstep(0,.27,uv.y)) + .44 * smoothstep(.72,1,uv.y));
+                }
+                else if (part == 24) // Flat action plate with a single lower-right chamfer.
+                {
+                    float2 fromCorner = (1 - uv) / pixel;
+                    float cut = .15 / pixel.y;
+                    coverage = saturate(.5 + (fromCorner.x + fromCorner.y - cut) * .707107);
+                }
+                else if (part == 26) // Right-facing chevron with flat terminals and a mitered tip.
+                {
+                    float2 p = uv * float2(14, 20);
+                    float spine = 11.6 - .8 * abs(p.y - 10);
+                    float edge = abs(p.x - spine) - 2.2;
+                    coverage = saturate(.5 - edge / max(fwidth(edge), .001));
+                }
+                else if (part == 25)
+                {
+                    float2 extent = .5 / pixel;
+                    float radius = extent.y * .24;
+                    float2 q = abs((2*uv-1)*extent) - (extent-radius);
+                    float edge = length(max(q,0)) + min(max(q.x,q.y),0) - radius;
+                    float unit = 1 / max(fwidth(i.localPosition.y), .00001);
+                    coverage = saturate(.5-edge) * saturate(edge + 1.65 * unit);
+                }
+                else if (part == 19) coverage = pow(saturate(1 - dot(2*uv-1, 2*uv-1)), 2);
                 else if (part == 20) // Folded yellow field at the outer edge of the mech profile.
                 {
                     float left = max(.12, 1.03 - 1.92 * uv.y);

@@ -15,6 +15,7 @@ namespace Kiva.Lobby
         [SerializeField] Button mode;
         [SerializeField] GameObject modeRail;
         [SerializeField] CanvasGroup home;
+        [SerializeField] LobbyBackdrop backdrop;
         [SerializeField] LobbyLevelSelection selectionPrefab;
         [SerializeField] Button gear;
         [SerializeField] Dropdown music;
@@ -48,6 +49,7 @@ namespace Kiva.Lobby
                 UiFeedback.Click();
                 audio.SelectLobbyTrack(index);
             });
+            ShowHome(true);
             NightUi.Focus(mode);
         }
 
@@ -111,8 +113,7 @@ namespace Kiva.Lobby
         {
             if (!home.interactable || !currentMech) return;
             ShowHome(false);
-            var mech = MechDefinition.Selected;
-            if (!mech || !mech.HasCharacterModel) mech = currentMech;
+            var mech = MechDefinition.Playable ?? currentMech;
             var choices = GameAssets.GetAll<MechDefinition>("Mechs").Prepend(currentMech)
                 .Where(item => item && (item == mech || item.HasCharacterModel)).Distinct().ToArray();
             LobbyMechPage.Open(transform, mech, lobbyGlyphs, () =>
@@ -130,6 +131,8 @@ namespace Kiva.Lobby
         {
             home.interactable = home.blocksRaycasts = visible;
             modeRail.SetActive(visible);
+            if (visible) backdrop.Show(MechDefinition.Playable ?? currentMech);
+            else backdrop.gameObject.SetActive(false);
         }
 
         void PlayLevel(LevelDefinition level)
